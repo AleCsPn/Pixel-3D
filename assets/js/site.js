@@ -1,6 +1,6 @@
 (function () {
     'use strict';
-    var NAV = [['Início', 'index.html'], ['Sobre', 'sobre.html'], ['Projetos', 'projetos.html'], ['Atividades', 'atividades.html'], ['Equipamentos', 'equipamentos.html'], ['Notícias', 'noticias.html'], ['Contato', 'contato.html']];
+    var NAV = [['Início', 'index.html'], ['Sobre', 'sobre.html'], ['Projetos', 'projetos.html'], ['Atividades', 'atividades.html'], ['Equipamentos', 'equipamentos.html'], ['Eventos', 'noticias.html'], ['Contato', 'contato.html']];
     // Conteúdo de exemplo: [título, descrição, etiqueta/categoria, ícone]
     var DATA = {
         projects: [
@@ -62,7 +62,8 @@
     else colorScheme.addListener(onColorSchemeChange);
 
     // Cabeçalho e rodapé
-    var logo = '<img class="brand-logo" src="assets/logo.png" alt="Pixel-3D">';
+    var logo = '<span class="brand-logos"><img class="brand-logo brand-logo-maker" src="assets/logo_maker.png" alt="Espaço Maker"><img class="brand-logo brand-logo-pixel" src="assets/logo.png" alt="Pixel-3D"></span>';
+    var footerLogo = '<img class="brand-logo" src="assets/logo.png" alt="Pixel-3D">';
     var h = document.getElementById('site-header');
     if (h) {
         h.className = 'site-header';
@@ -113,7 +114,7 @@
     var f = document.getElementById('site-footer');
     if (f) {
         f.className = 'site-footer';
-        f.innerHTML = '<div class="container foot"><strong class="footer-brand">' + logo + '</strong>' +
+        f.innerHTML = '<div class="container foot"><strong class="footer-brand">' + footerLogo + '</strong>' +
             '<ul class="soc"><li><a href="https://www.instagram.com/pixel.mch/" target="_blank" rel="noopener noreferrer" aria-label="Instagram do Pixel-3D (abre em nova aba)">IG</a></li></ul>' +
             '<small>Inovação • Educação • Tecnologia<br>© ' + new Date().getFullYear() + ' Pixel-3D — IFSULDEMINAS Campus Machado</small></div>';
     }
