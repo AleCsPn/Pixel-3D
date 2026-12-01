@@ -3,14 +3,6 @@
     var NAV = [['Início', 'index.html'], ['Sobre', 'sobre.html'], ['Projetos', 'projetos.html'], ['Atividades', 'atividades.html'], ['Equipamentos', 'equipamentos.html'], ['Eventos', 'noticias.html'], ['Contato', 'contato.html']];
     // Conteúdo de exemplo: [título, descrição, etiqueta/categoria, ícone]
     var DATA = {
-        projects: [
-            ['Placeholder 1', 'Descrição do Placeholder 1.', 'Placeholder 1', '🖨️'],
-            ['Placeholder 2', 'Descrição do Placeholder 2.', 'Placeholder 1', '♻️'],
-            ['Placeholder 3', 'Descrição do Placeholder 3.', 'Placeholder 1', '🧩'],
-            ['Placeholder 4', 'Descrição do Placeholder 4.', 'Placeholder 2', '📐'],
-            ['Placeholder 5', 'Descrição do Placeholder 5.', 'Placeholder 1', '🐞'],
-            ['Placeholder 6', 'Descrição do Placeholder 6.', 'Placeholder 3', '🤖']
-        ],
         activities: [
             ['Placeholder 1', 'Descrição do Placeholder 1.', 'Placeholder 1', '📐'],
             ['Placeholder 2', 'Descrição do Placeholder 2.', 'Placeholder 2', '🖨️'],
@@ -36,6 +28,393 @@
     var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
     var page = location.pathname.split('/').pop() || 'index.html';
     var root = document.documentElement;
+    var PRISMIC_API = 'https://bgzzld2u.cdn.prismic.io/api/v2';
+    var prismicRequests = {};
+
+    function fetchJson(url) {
+        return fetch(url, { headers: { Accept: 'application/json' } }).then(function (response) {
+            if (!response.ok) throw new Error('Prismic respondeu com status ' + response.status + '.');
+            return response.json();
+        });
+    }
+
+    function fetchPrismicDocuments(type) {
+        if (!prismicRequests[type]) {
+            prismicRequests[type] = fetchJson(PRISMIC_API).then(function (api) {
+                var master = api.refs && api.refs.filter(function (ref) { return ref.isMasterRef; })[0];
+                var action = api.forms && api.forms.everything && api.forms.everything.action;
+                if (!master || !action) throw new Error('A API do Prismic não forneceu uma referência publicada ou um endpoint de busca.');
+
+                var searchUrl = new URL(action);
+                var apiOrigin = new URL(PRISMIC_API).origin;
+                if (searchUrl.origin !== apiOrigin) throw new Error('O endpoint de busca do Prismic não é confiável.');
+                searchUrl.searchParams.set('ref', master.ref);
+                searchUrl.searchParams.append('q', '[[at(document.type, "' + type + '")]]');
+                searchUrl.searchParams.set('pageSize', '100');
+
+                function loadPage(url, documents) {
+                    var pageUrl = new URL(url, PRISMIC_API);
+                    if (pageUrl.origin !== apiOrigin) throw new Error('A paginação do Prismic apontou para um domínio inesperado.');
+                    return fetchJson(pageUrl.href).then(function (result) {
+                        Array.prototype.push.apply(documents, result.results || []);
+                        return result.next_page ? loadPage(result.next_page, documents) : documents;
+                    });
+                }
+
+                return loadPage(searchUrl.href, []);
+            }).catch(function (error) {
+                delete prismicRequests[type];
+                throw error;
+            });
+        }
+        return prismicRequests[type];
+    }
+
+    function makeNode(tag, className, text) {
+        var element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined && text !== null) element.textContent = text;
+        return element;
+    }
+
+    function safeHttpUrl(value) {
+        if (typeof value !== 'string' || !value) return '';
+        try {
+            var url = new URL(value, location.href);
+            return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+        } catch (error) {
+            return '';
+        }
+    }
+
+    function imageElement(image) {
+        var url = image && safeHttpUrl(image.url);
+        if (!url) return null;
+        var element = makeNode('img', 'ph');
+        element.src = url;
+        element.alt = image.alt || '';
+        element.loading = 'lazy';
+        element.style.objectFit = 'cover';
+        if (image.dimensions) {
+            element.width = Number(image.dimensions.width) || 0;
+            element.height = Number(image.dimensions.height) || 0;
+        }
+        return element;
+    }
+
+    function formatDate(value) {
+        if (!value) return '';
+        var date = new Date(value);
+        return isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'UTC' }).format(date);
+    }
+
+    function eventDate(value) {
+        if (!value) return null;
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return null;
+        var options = { timeZone: 'America/Sao_Paulo' };
+        return {
+            date: date,
+            day: new Intl.DateTimeFormat('pt-BR', Object.assign({ day: '2-digit' }, options)).format(date),
+            month: new Intl.DateTimeFormat('pt-BR', Object.assign({ month: 'short' }, options)).format(date).replace('.', '').toUpperCase(),
+            full: new Intl.DateTimeFormat('pt-BR', Object.assign({ dateStyle: 'full', timeStyle: 'short' }, options)).format(date)
+        };
+    }
+
+    function richTextToPlainText(blocks) {
+        return (blocks || []).map(function (block) { return block.text || ''; }).join(' ').trim();
+    }
+
+    function appendSpannedText(element, block) {
+        var text = block.text || '';
+        var spans = (block.spans || []).filter(function (span) {
+            return typeof span.start === 'number' && typeof span.end === 'number' && span.end > span.start;
+        });
+        var boundaries = [0, text.length];
+        spans.forEach(function (span) { boundaries.push(span.start, span.end); });
+        boundaries = boundaries.map(function (point) { return Math.max(0, Math.min(text.length, point)); })
+            .filter(function (point, index, list) { return list.indexOf(point) === index; })
+            .sort(function (a, b) { return a - b; });
+
+        for (var i = 0; i < boundaries.length - 1; i++) {
+            var start = boundaries[i], end = boundaries[i + 1];
+            if (start === end) continue;
+            var active = spans.filter(function (span) { return span.start <= start && span.end >= end; });
+            var content = document.createTextNode(text.slice(start, end));
+            for (var j = active.length - 1; j >= 0; j--) {
+                var span = active[j], wrapper = null;
+                if (span.type === 'strong') wrapper = document.createElement('strong');
+                else if (span.type === 'em') wrapper = document.createElement('em');
+                else if (span.type === 'hyperlink') {
+                    var href = safeHttpUrl(span.data && span.data.url);
+                    if (href) {
+                        wrapper = makeNode('a');
+                        wrapper.href = href;
+                        wrapper.target = '_blank';
+                        wrapper.rel = 'noopener noreferrer';
+                    }
+                }
+                if (wrapper) {
+                    wrapper.appendChild(content);
+                    content = wrapper;
+                }
+            }
+            element.appendChild(content);
+        }
+    }
+
+    function appendRichText(parent, blocks) {
+        var currentList = null;
+        (blocks || []).forEach(function (block) {
+            if (block.type === 'image') {
+                currentList = null;
+                var image = imageElement(block);
+                if (image) parent.appendChild(image);
+                return;
+            }
+
+            var listTag = block.type === 'list-item' ? 'ul' : block.type === 'o-list-item' ? 'ol' : '';
+            if (listTag) {
+                if (!currentList || currentList.tagName.toLowerCase() !== listTag) {
+                    currentList = document.createElement(listTag);
+                    parent.appendChild(currentList);
+                }
+                var item = document.createElement('li');
+                appendSpannedText(item, block);
+                currentList.appendChild(item);
+                return;
+            }
+
+            currentList = null;
+            var tags = { paragraph: 'p', heading1: 'h1', heading2: 'h2', heading3: 'h3', heading4: 'h4', heading5: 'h5', heading6: 'h6', preformatted: 'pre' };
+            if (block.type === 'embed') {
+                var embedUrl = safeHttpUrl(block.oembed && (block.oembed.embed_url || block.oembed.url));
+                if (embedUrl) {
+                    var embedLink = makeNode('a', null, block.oembed.title || embedUrl);
+                    embedLink.href = embedUrl;
+                    embedLink.target = '_blank';
+                    embedLink.rel = 'noopener noreferrer';
+                    parent.appendChild(embedLink);
+                }
+                return;
+            }
+            var tag = tags[block.type];
+            if (!tag) return;
+            var element = document.createElement(tag);
+            if (block.type === 'preformatted') element.textContent = block.text || '';
+            else appendSpannedText(element, block);
+            parent.appendChild(element);
+        });
+    }
+
+    function setHero(title, description) {
+        var hero = document.querySelector('.hero');
+        if (!hero) return;
+        var heading = hero.querySelector('h1');
+        var summary = hero.querySelector('p');
+        if (heading) heading.textContent = title;
+        if (summary && description) summary.textContent = description;
+    }
+
+    function setVisibleMessage(container, message, role) {
+        container.innerHTML = '';
+        var paragraph = makeNode('p', null, message);
+        paragraph.setAttribute('role', role || 'status');
+        container.appendChild(paragraph);
+    }
+
+    function renderProjectCard(project) {
+        var title = project.data.titulo || project.uid || 'Projeto';
+        var area = project.data.area_tecnica || 'Outros';
+        var card = makeNode('a', 'card');
+        card.href = 'projetos.html?uid=' + encodeURIComponent(project.uid);
+        card.setAttribute('aria-label', 'Abrir projeto: ' + title);
+        card.style.color = 'inherit';
+        card.style.textDecoration = 'none';
+        var image = imageElement(project.data.imagem_capa);
+        card.appendChild(image || makeNode('div', 'ph', '🧩'));
+        var body = makeNode('div', 'card-b');
+        body.appendChild(makeNode('h3', null, title));
+        if (project.data.resumo) body.appendChild(makeNode('p', null, project.data.resumo));
+        var date = formatDate(project.data.data_publicacao);
+        if (date) body.appendChild(makeNode('small', null, date));
+        body.appendChild(makeNode('span', 'tag', area));
+        card.appendChild(body);
+        return card;
+    }
+
+    function renderProjectDetail(box, project) {
+        if (!project) {
+            setHero('Projeto não encontrado', 'Este projeto não está publicado ou o endereço está incorreto.');
+            setVisibleMessage(box, 'Não foi possível encontrar esse projeto no Prismic.', 'alert');
+            return;
+        }
+        var data = project.data;
+        var title = data.titulo || project.uid || 'Projeto';
+        setHero(title, data.resumo || '');
+        box.innerHTML = '';
+        var back = makeNode('a', 'btn btn-outline-primary', '← Todos os projetos');
+        back.href = 'projetos.html';
+        box.appendChild(back);
+
+        var grid = makeNode('div', 'grid');
+        var card = makeNode('article', 'card');
+        var image = imageElement(data.imagem_capa);
+        if (image) card.appendChild(image);
+        var body = makeNode('div', 'card-b');
+        body.appendChild(makeNode('h2', null, title));
+        if (data.area_tecnica) body.appendChild(makeNode('span', 'tag', data.area_tecnica));
+        var date = formatDate(data.data_publicacao);
+        if (date) body.appendChild(makeNode('p', null, 'Publicado em ' + date));
+        if (data.participantes) body.appendChild(makeNode('p', null, 'Participantes: ' + data.participantes));
+        var content = makeNode('div');
+        appendRichText(content, data.conteudo);
+        body.appendChild(content);
+        card.appendChild(body);
+        grid.appendChild(card);
+        box.appendChild(grid);
+    }
+
+    function renderProjects(box, projects) {
+        var uid = new URLSearchParams(location.search).get('uid');
+        if (uid) {
+            renderProjectDetail(box, projects.filter(function (project) { return project.uid === uid; })[0]);
+            return;
+        }
+
+        projects.sort(function (a, b) { return (b.data.data_publicacao || '').localeCompare(a.data.data_publicacao || ''); });
+        var categories = ['Todos'];
+        projects.forEach(function (project) {
+            var category = project.data.area_tecnica || 'Outros';
+            if (categories.indexOf(category) === -1) categories.push(category);
+        });
+        var chips = box.dataset.filter ? '<div class="chips" role="group" aria-label="Filtrar por área técnica">' + categories.map(function (category, index) {
+            return '<button type="button" class="chip" aria-pressed="' + (index === 0) + '">' + esc(category) + '</button>';
+        }).join('') + '</div>' : '';
+        box.innerHTML = chips + '<div class="grid"></div><p class="sr" role="status"></p>';
+        var grid = box.querySelector('.grid');
+        var status = box.querySelector('[role=status]');
+        var limit = +box.dataset.limit || projects.length;
+        function draw(category) {
+            var filtered = projects.filter(function (project) { return category === 'Todos' || (project.data.area_tecnica || 'Outros') === category; }).slice(0, limit);
+            grid.innerHTML = '';
+            filtered.forEach(function (project) { grid.appendChild(renderProjectCard(project)); });
+            status.textContent = filtered.length + ' projeto(s)';
+        }
+        box.querySelectorAll('.chip').forEach(function (button) {
+            button.addEventListener('click', function () {
+                box.querySelectorAll('.chip').forEach(function (chip) { chip.setAttribute('aria-pressed', chip === button); });
+                draw(button.textContent);
+            });
+        });
+        if (!projects.length) setVisibleMessage(box, 'Ainda não há projetos publicados no Prismic.');
+        else draw('Todos');
+    }
+
+    function eventListItem(event) {
+        var data = event.data;
+        var date = eventDate(data.data_evento);
+        var item = makeNode('li');
+        var dateElement = makeNode('div', 'd');
+        dateElement.appendChild(document.createTextNode(date ? date.day : '—'));
+        if (date) dateElement.appendChild(makeNode('small', null, date.month));
+        item.appendChild(dateElement);
+
+        var details = makeNode('div');
+        var strong = makeNode('strong');
+        var title = data.titulo || event.uid || 'Evento';
+        var link = makeNode('a', null, title);
+        link.href = 'noticias.html?uid=' + encodeURIComponent(event.uid);
+        link.style.color = 'inherit';
+        strong.appendChild(link);
+        details.appendChild(strong);
+        details.appendChild(document.createElement('br'));
+        var summary = [date && date.full, data.local, richTextToPlainText(data.descricao)].filter(Boolean).join(' • ');
+        details.appendChild(makeNode('small', null, summary));
+        item.appendChild(details);
+        return item;
+    }
+
+    function renderEventDetail(list, event) {
+        if (!event) {
+            setHero('Evento não encontrado', 'Este evento não está publicado ou o endereço está incorreto.');
+            setVisibleMessage(list, 'Não foi possível encontrar esse evento no Prismic.', 'alert');
+            return;
+        }
+        var data = event.data;
+        var date = eventDate(data.data_evento);
+        var title = data.titulo || event.uid || 'Evento';
+        setHero(title, [date && date.full, data.local].filter(Boolean).join(' • '));
+        var section = list.closest('.sec');
+        var heading = section && section.querySelector('h2');
+        if (heading) heading.textContent = 'Detalhes do evento';
+        var newsSection = document.querySelector('[data-grid="news"]');
+        if (newsSection && newsSection.closest('.sec')) newsSection.closest('.sec').hidden = true;
+        list.innerHTML = '';
+
+        var item = makeNode('li');
+        var dateElement = makeNode('div', 'd');
+        dateElement.appendChild(document.createTextNode(date ? date.day : '—'));
+        if (date) dateElement.appendChild(makeNode('small', null, date.month));
+        item.appendChild(dateElement);
+        var details = makeNode('div');
+        details.appendChild(makeNode('strong', null, title));
+        if (data.local) details.appendChild(makeNode('p', null, 'Local: ' + data.local));
+        var image = imageElement(data.imagem_capa);
+        if (image) details.appendChild(image);
+        var description = makeNode('div');
+        appendRichText(description, data.descricao);
+        details.appendChild(description);
+        var registrationUrl = data.link_inscricao && safeHttpUrl(data.link_inscricao.url);
+        if (registrationUrl) {
+            var registration = makeNode('a', 'btn btn-primary', 'Inscreva-se');
+            registration.href = registrationUrl;
+            registration.target = '_blank';
+            registration.rel = 'noopener noreferrer';
+            details.appendChild(registration);
+        }
+        var back = makeNode('a', 'btn btn-outline-primary', '← Todos os eventos');
+        back.href = 'noticias.html';
+        details.appendChild(back);
+        item.appendChild(details);
+        list.appendChild(item);
+    }
+
+    function loadProjects(box) {
+        setVisibleMessage(box, 'Carregando projetos...');
+        fetchPrismicDocuments('projeto').then(function (projects) {
+            renderProjects(box, projects);
+        }).catch(function (error) {
+            console.error('Erro ao carregar projetos do Prismic.', error);
+            setHero('Projetos indisponíveis', 'Não foi possível carregar os projetos agora.');
+            setVisibleMessage(box, 'Não foi possível carregar os projetos. Tente novamente mais tarde.', 'alert');
+        });
+    }
+
+    function loadEvents(list) {
+        var uid = new URLSearchParams(location.search).get('uid');
+        setVisibleMessage(list, 'Carregando eventos...');
+        fetchPrismicDocuments('evento').then(function (events) {
+            if (uid) {
+                renderEventDetail(list, events.filter(function (event) { return event.uid === uid; })[0]);
+                return;
+            }
+            events.sort(function (a, b) { return (a.data.data_evento || '').localeCompare(b.data.data_evento || ''); });
+            list.innerHTML = '';
+            if (!events.length) {
+                var empty = makeNode('li');
+                empty.appendChild(makeNode('div', 'd', '—'));
+                empty.appendChild(makeNode('div', null, 'Ainda não há eventos publicados no Prismic.'));
+                list.appendChild(empty);
+                return;
+            }
+            events.forEach(function (event) { list.appendChild(eventListItem(event)); });
+        }).catch(function (error) {
+            console.error('Erro ao carregar eventos do Prismic.', error);
+            setHero('Eventos indisponíveis', 'Não foi possível carregar os eventos agora.');
+            setVisibleMessage(list, 'Não foi possível carregar os eventos. Tente novamente mais tarde.', 'alert');
+        });
+    }
 
     // Preferências de aparência
     var colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -143,6 +522,10 @@
 
     // Grades de cards com filtro
     document.querySelectorAll('[data-grid]').forEach(function (box) {
+        if (box.dataset.grid === 'projects') {
+            loadProjects(box);
+            return;
+        }
         var items = DATA[box.dataset.grid] || [], limit = +box.dataset.limit || items.length;
         var cats = ['Todos'].concat(items.map(function (i) { return i[2]; }).filter(function (c, k, a) { return a.indexOf(c) === k; }));
         var chips = box.dataset.filter ? '<div class="chips" role="group" aria-label="Filtrar por categoria">' + cats.map(function (c, k) { return '<button type="button" class="chip" aria-pressed="' + (k === 0) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '';
@@ -156,6 +539,9 @@
         box.querySelectorAll('.chip').forEach(function (b) { b.addEventListener('click', function () { box.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(b.textContent); }); });
         draw('Todos');
     });
+
+    var eventList = document.querySelector('.events');
+    if (eventList) loadEvents(eventList);
 
     // Formulário de contato (abre o e-mail do usuário; não há servidor)
     var form = document.getElementById('contact-form');
