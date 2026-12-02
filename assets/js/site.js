@@ -494,7 +494,7 @@
     if (f) {
         f.className = 'site-footer';
         f.innerHTML = '<div class="container foot"><strong class="footer-brand">' + footerLogo + '</strong>' +
-            '<ul class="soc"><li><a href="https://www.instagram.com/pixel.mch/" target="_blank" rel="noopener noreferrer" aria-label="Instagram do Pixel-3D (abre em nova aba)">IG</a></li></ul>' +
+            '<ul class="soc"><li><a href="https://www.instagram.com/pixel.mch/" target="_blank" rel="noopener noreferrer" aria-label="Instagram do Pixel-3D (abre em nova aba)"><img class="instagram-logo" src="assets/logo_insta.png" alt="" width="24" height="24"></a></li></ul>' +
             '<small>Inovação • Educação • Tecnologia<br>© ' + new Date().getFullYear() + ' Pixel-3D — IFSULDEMINAS Campus Machado</small></div>';
     }
 
