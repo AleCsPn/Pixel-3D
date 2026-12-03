@@ -30,6 +30,13 @@
     var root = document.documentElement;
     var PRISMIC_API = 'https://bgzzld2u.cdn.prismic.io/api/v2';
     var prismicRequests = {};
+    var modelModuleRequests = {};
+    var modelBlobUrls = [];
+
+    window.addEventListener('pagehide', function () {
+        modelBlobUrls.forEach(function (url) { URL.revokeObjectURL(url); });
+        modelBlobUrls = [];
+    });
 
     function fetchJson(url) {
         return fetch(url, { headers: { Accept: 'application/json' } }).then(function (response) {
@@ -85,6 +92,83 @@
         } catch (error) {
             return '';
         }
+    }
+
+    function modelFileExtension(url) {
+        try {
+            return new URL(url).pathname.split('.').pop().toLowerCase();
+        } catch (error) {
+            return '';
+        }
+    }
+
+    function loadModelModules(extension) {
+        var key = extension === 'stl' ? 'stl' : '3mf';
+        if (!modelModuleRequests[key]) {
+            var threeUrl = 'https://esm.sh/three@0.170.0';
+            var loaderUrl = threeUrl + '/examples/jsm/loaders/' + (key === 'stl' ? 'STLLoader' : 'ThreeMFLoader') + '.js';
+            modelModuleRequests[key] = Promise.all([
+                import(threeUrl),
+                import(loaderUrl),
+                import(threeUrl + '/examples/jsm/exporters/GLTFExporter.js')
+            ]).then(function (modules) {
+                return { THREE: modules[0], Loader: modules[1][key === 'stl' ? 'STLLoader' : 'ThreeMFLoader'], GLTFExporter: modules[2].GLTFExporter };
+            }).catch(function (error) {
+                delete modelModuleRequests[key];
+                throw error;
+            });
+        }
+        return modelModuleRequests[key];
+    }
+
+    function exportModelAsGlb(scene, GLTFExporter) {
+        return new Promise(function (resolve, reject) {
+            new GLTFExporter().parse(scene, resolve, reject, { binary: true });
+        });
+    }
+
+    function prepareModelViewer(url, extension, viewer, status) {
+        if (extension !== 'stl' && extension !== '3mf') {
+            viewer.setAttribute('src', url);
+            return;
+        }
+
+        status.hidden = false;
+        status.textContent = 'Preparando visualização 3D...';
+        loadModelModules(extension).then(function (modules) {
+            var THREE = modules.THREE;
+            var loader = new modules.Loader();
+            return loader.loadAsync(url).then(function (loaded) {
+                var scene = new THREE.Scene();
+                if (extension === 'stl') {
+                    if (!loaded.attributes.normal) loaded.computeVertexNormals();
+                    loaded.computeBoundingBox();
+                    loaded.center();
+                    scene.add(new THREE.Mesh(loaded, new THREE.MeshStandardMaterial({
+                        color: 0x5a3487,
+                        roughness: 0.72,
+                        metalness: 0.04
+                    })));
+                } else {
+                    var bounds = new THREE.Box3().setFromObject(loaded);
+                    var center = bounds.getCenter(new THREE.Vector3());
+                    loaded.position.sub(center);
+                    scene.add(loaded);
+                }
+                return exportModelAsGlb(scene, modules.GLTFExporter);
+            });
+        }).then(function (glb) {
+            if (!(glb instanceof ArrayBuffer)) throw new Error('O conversor não retornou um arquivo GLB válido.');
+            var blobUrl = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+            modelBlobUrls.push(blobUrl);
+            viewer.setAttribute('src', blobUrl);
+            status.hidden = true;
+            status.textContent = '';
+        }).catch(function (error) {
+            console.error('Não foi possível preparar o modelo 3D.', error);
+            status.hidden = false;
+            status.textContent = 'Não foi possível carregar a visualização 3D. Você ainda pode baixar o arquivo original.';
+        });
     }
 
     function imageElement(image) {
@@ -270,6 +354,46 @@
         var content = makeNode('div');
         appendRichText(content, data.conteudo);
         body.appendChild(content);
+
+        var modelLink = data.modelo_3d;
+        var modelUrl = modelLink && safeHttpUrl(modelLink.url);
+        if (modelUrl) {
+            var modelSection = makeNode('section', 'project-model');
+            modelSection.setAttribute('aria-labelledby', 'project-model-heading');
+            var modelHeading = makeNode('h3', null, 'Visualização 3D');
+            modelHeading.id = 'project-model-heading';
+            modelSection.appendChild(modelHeading);
+            var viewer = makeNode('model-viewer', 'project-model-viewer');
+            viewer.setAttribute('alt', 'Modelo 3D do projeto ' + title);
+            viewer.setAttribute('camera-controls', '');
+            viewer.setAttribute('touch-action', 'pan-y');
+            viewer.setAttribute('auto-rotate', '');
+            viewer.setAttribute('loading', 'lazy');
+            var poster = data.imagem_capa && safeHttpUrl(data.imagem_capa.url);
+            if (poster) viewer.setAttribute('poster', poster);
+            var modelStatus = makeNode('p', 'project-model-status');
+            modelStatus.setAttribute('role', 'status');
+            modelStatus.hidden = true;
+            modelSection.appendChild(modelStatus);
+            modelSection.appendChild(viewer);
+            body.appendChild(modelSection);
+            prepareModelViewer(modelUrl, modelFileExtension(modelUrl), viewer, modelStatus);
+        } else if (modelLink && modelLink.url) {
+            console.error('O link do modelo 3D do projeto não é uma URL HTTP(S) válida.');
+        }
+
+        var downloadLink = data.arquivo_download && safeHttpUrl(data.arquivo_download.url);
+        var downloadUrl = downloadLink || modelUrl;
+        if (downloadUrl) {
+            var download = makeNode('a', 'btn btn-primary', downloadLink ? 'Baixar arquivos do projeto' : 'Baixar modelo 3D');
+            download.href = downloadUrl;
+            download.setAttribute('download', '');
+            download.setAttribute('aria-label', download.textContent + ': ' + title);
+            body.appendChild(download);
+        } else if (data.arquivo_download && data.arquivo_download.url) {
+            console.error('O link de download do projeto não é uma URL HTTP(S) válida.');
+        }
+
         card.appendChild(body);
         grid.appendChild(card);
         box.appendChild(grid);
