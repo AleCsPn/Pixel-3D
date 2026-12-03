@@ -107,7 +107,14 @@
             var parsed = new URL(url, location.href);
             var prismicPath = '/bgzzld2u/';
             if (parsed.hostname.toLowerCase() !== 'prismic-io.s3.amazonaws.com' || parsed.pathname.indexOf(prismicPath) !== 0) return url;
-            var path = parsed.pathname.slice(prismicPath.length).split('/').map(decodeURIComponent).join('/');
+            var path;
+            try {
+                path = parsed.pathname.slice(prismicPath.length).split('/').map(function (segment) {
+                    return decodeURIComponent(segment);
+                }).join('/');
+            } catch (error) {
+                return url;
+            }
             return '/api/prismic-media?path=' + encodeURIComponent(path);
         } catch (error) {
             return url;
