@@ -102,6 +102,17 @@
         }
     }
 
+    function resolveModelFetchUrl(url) {
+        try {
+            var parsed = new URL(url, location.href);
+            var prismicPath = '/bgzzld2u/';
+            if (parsed.hostname.toLowerCase() !== 'prismic-io.s3.amazonaws.com' || parsed.pathname.indexOf(prismicPath) !== 0) return url;
+            return '/prismic-media/' + parsed.pathname.slice(prismicPath.length) + parsed.search;
+        } catch (error) {
+            return url;
+        }
+    }
+
     function loadModelModules(extension) {
         var key = extension === 'stl' ? 'stl' : '3mf';
         if (!modelModuleRequests[key]) {
@@ -128,8 +139,9 @@
     }
 
     function prepareModelViewer(url, extension, viewer, status) {
+        var fetchUrl = resolveModelFetchUrl(url);
         if (extension !== 'stl' && extension !== '3mf') {
-            viewer.setAttribute('src', url);
+            viewer.setAttribute('src', fetchUrl);
             return;
         }
 
@@ -138,7 +150,7 @@
         loadModelModules(extension).then(function (modules) {
             var THREE = modules.THREE;
             var loader = new modules.Loader();
-            return loader.loadAsync(url).then(function (loaded) {
+            return loader.loadAsync(fetchUrl).then(function (loaded) {
                 var scene = new THREE.Scene();
                 if (extension === 'stl') {
                     if (!loaded.attributes.normal) loaded.computeVertexNormals();
