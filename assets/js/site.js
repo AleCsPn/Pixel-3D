@@ -107,7 +107,8 @@
             var parsed = new URL(url, location.href);
             var prismicPath = '/bgzzld2u/';
             if (parsed.hostname.toLowerCase() !== 'prismic-io.s3.amazonaws.com' || parsed.pathname.indexOf(prismicPath) !== 0) return url;
-            return '/prismic-media/' + parsed.pathname.slice(prismicPath.length) + parsed.search;
+            var path = parsed.pathname.slice(prismicPath.length).split('/').map(decodeURIComponent).join('/');
+            return '/api/prismic-media?path=' + encodeURIComponent(path);
         } catch (error) {
             return url;
         }
@@ -389,7 +390,8 @@
             modelSection.appendChild(modelStatus);
             modelSection.appendChild(viewer);
             body.appendChild(modelSection);
-            prepareModelViewer(modelUrl, modelFileExtension(modelUrl), viewer, modelStatus);
+            var modelExtension = modelFileExtension(modelUrl);
+            prepareModelViewer(modelUrl, modelExtension, viewer, modelStatus);
         } else if (modelLink && modelLink.url) {
             console.error('O link do modelo 3D do projeto não é uma URL HTTP(S) válida.');
         }

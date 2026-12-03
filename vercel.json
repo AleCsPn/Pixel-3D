@@ -1,8 +1,1 @@
-{
-  "rewrites": [
-    {
-      "source": "/prismic-media/:path*",
-      "destination": "https://prismic-io.s3.amazonaws.com/bgzzld2u/:path*"
-    }
-  ]
-}
+{}
