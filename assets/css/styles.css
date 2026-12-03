@@ -509,6 +509,13 @@ html[data-contrast="hc"] nav li a:hover {
   gap: 1.25rem;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
 }
+.project-list > .project-detail-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.project-detail-card {
+  width: 100%;
+  min-width: 0;
+}
 .card {
   background: linear-gradient(
     180deg,
@@ -584,7 +591,8 @@ html[data-contrast="hc"] nav li a:hover {
 .project-model-viewer {
   display: block;
   width: 100%;
-  height: clamp(280px, 55vw, 560px);
+  max-width: 100%;
+  height: clamp(320px, 55vh, 520px);
   border: 1px solid var(--bd);
   border-radius: var(--r);
   background: linear-gradient(135deg, var(--logo-purple-soft), var(--logo-teal-soft));

@@ -353,8 +353,8 @@
         back.href = 'projetos.html';
         box.appendChild(back);
 
-        var grid = makeNode('div', 'grid');
-        var card = makeNode('article', 'card');
+        var grid = makeNode('div', 'grid project-detail-grid');
+        var card = makeNode('article', 'card project-detail-card');
         var image = imageElement(data.imagem_capa);
         if (image) card.appendChild(image);
         var body = makeNode('div', 'card-b');
