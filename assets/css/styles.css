@@ -680,7 +680,8 @@ html[data-contrast="hc"] #nav .nav-dropdown-menu a:hover {
 [data-contrast="hc"] .useful-note strong {
   color: var(--tx);
 }
-.project-list > .project-detail-grid {
+.project-list > .project-detail-grid,
+.equipment-list > .project-detail-grid {
   grid-template-columns: minmax(0, 1fr);
 }
 .project-detail-card {

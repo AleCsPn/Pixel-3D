@@ -19,14 +19,6 @@
             ['Placeholder 5', 'Descrição do Placeholder 5.', 'Placeholder 1', '🛠️'],
             ['Placeholder 6', 'Descrição do Placeholder 6.', 'Placeholder 3', '⭐']
         ],
-        equipment: [
-            ['Placeholder 1', 'Descrição do Placeholder 1.', 'Placeholder 1', '🖨️'],
-            ['Placeholder 2', 'Descrição do Placeholder 2.', 'Placeholder 2', '🔦'],
-            ['Placeholder 3', 'Descrição do Placeholder 3.', 'Placeholder 3', '🔌'],
-            ['Placeholder 4', 'Descrição do Placeholder 4.', 'Placeholder 3', '🔋'],
-            ['Placeholder 5', 'Descrição do Placeholder 5.', 'Placeholder 4', '💻'],
-            ['Placeholder 6', 'Descrição do Placeholder 6.', 'Placeholder 2', '🔧']
-        ],
         news: [
             ['Placeholder 1', 'Descrição do Placeholder 1.', '12/06/2025', '📰'],
             ['Placeholder 2', 'Descrição do Placeholder 2.', '05/06/2025', '🏆'],
@@ -323,6 +315,118 @@
             element.height = Number(image.dimensions.height) || 0;
         }
         return element;
+    }
+
+    function renderEquipmentCard(equipment) {
+        var data = equipment.data || {};
+        var title = data.nome || equipment.uid || 'Equipamento';
+        var card = makeNode('a', 'card');
+        card.href = 'equipamentos.html?uid=' + encodeURIComponent(equipment.uid);
+        card.setAttribute('aria-label', 'Abrir equipamento: ' + title);
+        card.style.color = 'inherit';
+        card.style.textDecoration = 'none';
+        if (equipment.uid) card.setAttribute('data-uid', equipment.uid);
+        var image = imageElement(data.imagem);
+        card.appendChild(image || makeNode('div', 'ph', '🖨️'));
+
+        var body = makeNode('div', 'card-b');
+        body.appendChild(makeNode('h3', null, title));
+        if (data.resumo) body.appendChild(makeNode('p', null, data.resumo));
+        body.appendChild(makeNode('span', 'tag', data.categoria || 'Outros'));
+        card.appendChild(body);
+        return card;
+    }
+
+    function renderEquipmentDetail(box, equipment) {
+        if (!equipment) {
+            setHero('Equipamento não encontrado', 'Este equipamento não está publicado ou o endereço está incorreto.');
+            setVisibleMessage(box, 'Não foi possível encontrar esse equipamento no Prismic.', 'alert');
+            return;
+        }
+        var data = equipment.data || {};
+        var title = data.nome || equipment.uid || 'Equipamento';
+        var summary = data.resumo || '';
+        setHero(title, summary);
+        if (!summary) {
+            var heroSummary = document.querySelector('.hero p');
+            if (heroSummary) heroSummary.textContent = '';
+        }
+        box.innerHTML = '';
+        var back = makeNode('a', 'btn btn-outline-primary', '← Todos os equipamentos');
+        back.href = 'equipamentos.html';
+        box.appendChild(back);
+
+        var grid = makeNode('div', 'grid project-detail-grid');
+        var card = makeNode('article', 'card project-detail-card');
+        var image = imageElement(data.imagem);
+        if (image) card.appendChild(image);
+        var body = makeNode('div', 'card-b');
+        body.appendChild(makeNode('h2', null, title));
+        if (data.categoria) body.appendChild(makeNode('span', 'tag', data.categoria));
+        var description = makeNode('div');
+        appendRichText(description, data.descricao);
+        body.appendChild(description);
+        card.appendChild(body);
+        grid.appendChild(card);
+        box.appendChild(grid);
+    }
+
+    function renderEquipment(box, equipment) {
+        var uid = new URLSearchParams(location.search).get('uid');
+        if (uid) {
+            renderEquipmentDetail(box, equipment.filter(function (item) { return item.uid === uid; })[0]);
+            return;
+        }
+
+        equipment.sort(function (a, b) {
+            var aOrder = a.data && typeof a.data.ordem === 'number' && Number.isFinite(a.data.ordem) ? a.data.ordem : Infinity;
+            var bOrder = b.data && typeof b.data.ordem === 'number' && Number.isFinite(b.data.ordem) ? b.data.ordem : Infinity;
+            if (aOrder !== bOrder) return aOrder < bOrder ? -1 : 1;
+            var aName = (a.data && a.data.nome) || a.uid || '';
+            var bName = (b.data && b.data.nome) || b.uid || '';
+            return aName.localeCompare(bName, 'pt-BR');
+        });
+
+        if (!equipment.length) {
+            setVisibleMessage(box, 'Ainda não há equipamentos publicados no Prismic.');
+            return;
+        }
+
+        var categoryValues = [];
+        equipment.forEach(function (item) {
+            var category = item.data && item.data.categoria || 'Outros';
+            if (categoryValues.indexOf(category) === -1) categoryValues.push(category);
+        });
+        var categories = ['Todos'].concat(categoryValues);
+        var chips = box.dataset.filter && categoryValues.length > 1
+            ? '<div class="chips" role="group" aria-label="Filtrar por categoria de equipamento">' +
+                categories.map(function (category, index) {
+                    return '<button type="button" class="chip" aria-pressed="' + (index === 0) + '">' + esc(category) + '</button>';
+                }).join('') + '</div>'
+            : '';
+        box.innerHTML = chips + '<div class="grid"></div><p class="sr" role="status"></p>';
+        var grid = box.querySelector('.grid');
+        var status = box.querySelector('[role=status]');
+
+        function draw(category) {
+            var list = equipment.filter(function (item) {
+                var itemCategory = item.data && item.data.categoria || 'Outros';
+                return category === 'Todos' || itemCategory === category;
+            });
+            grid.innerHTML = '';
+            list.forEach(function (item) { grid.appendChild(renderEquipmentCard(item)); });
+            status.textContent = list.length + ' equipamento(s)';
+        }
+
+        box.querySelectorAll('.chip').forEach(function (button) {
+            button.addEventListener('click', function () {
+                box.querySelectorAll('.chip').forEach(function (chip) {
+                    chip.setAttribute('aria-pressed', chip === button);
+                });
+                draw(button.textContent);
+            });
+        });
+        draw('Todos');
     }
 
     function formatDate(value) {
@@ -723,6 +827,17 @@
         });
     }
 
+    function loadEquipment(box) {
+        setVisibleMessage(box, 'Carregando equipamentos...');
+        fetchPrismicDocuments('equipamento').then(function (equipment) {
+            renderEquipment(box, equipment);
+        }).catch(function (error) {
+            console.error('Erro ao carregar equipamentos do Prismic.', error);
+            setHero('Equipamentos indisponíveis', 'Não foi possível carregar os equipamentos agora.');
+            setVisibleMessage(box, 'Não foi possível carregar os equipamentos. Tente novamente mais tarde.', 'alert');
+        });
+    }
+
     function loadEvents(list) {
         var uid = new URLSearchParams(location.search).get('uid');
         setVisibleMessage(list, 'Carregando eventos...');
@@ -868,6 +983,10 @@
     document.querySelectorAll('[data-grid]').forEach(function (box) {
         if (box.dataset.grid === 'projects') {
             loadProjects(box);
+            return;
+        }
+        if (box.dataset.grid === 'equipment') {
+            loadEquipment(box);
             return;
         }
         var items = DATA[box.dataset.grid] || [], limit = +box.dataset.limit || items.length;
