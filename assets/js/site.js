@@ -9,20 +9,38 @@
         ['Eventos', 'noticias.html'],
         ['Contato', 'contato.html']
     ];
-    // Conteúdo de exemplo: [título, descrição, etiqueta/categoria, ícone]
+    var ICON_PATHS = {
+        ruler: '<path d="m3 17 14-14 4 4L7 21z"/><path d="m14 6 4 4"/><path d="m11 9 2 2"/>',
+        printer: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/><path d="M18 12h.01"/>',
+        bot: '<rect x="5" y="7" width="14" height="13" rx="2"/><path d="M12 7V4"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M9 16h6"/>',
+        flame: '<path d="M8.5 14.5c2-1.5 3.5-3 3.5-7 3 2 5 5 5 8a5 5 0 0 1-10 0c0-1.4.5-2.8 1.5-4Z"/><path d="M11 17a2 2 0 0 0 4 0c0-.9-.5-1.7-1.5-2.5-.2 1.1-.8 1.8-2.5 2.5Z"/>',
+        hammer: '<path d="m15 5 4 4"/><path d="M14 6 8 12l4 4 6-6"/><path d="m5 21 7-7"/>',
+        star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
+        newspaper: '<path d="M4 4h14v16H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M18 8h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/><path d="M7 8h8M7 12h8M7 16h5"/>',
+        trophy: '<path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>',
+        calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
+        cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m12 12 8-4.5M12 12v9m0-9-8-4.5"/>'
+    };
+    function iconBadgeMarkup(iconName, accent) {
+        if (!ICON_PATHS[iconName] || ['blue', 'green', 'yellow', 'red'].indexOf(accent) === -1) {
+            throw new Error('Ícone decorativo inválido: ' + iconName + '/' + accent);
+        }
+        return '<span class="icon-badge icon-accent--' + accent + '"><svg class="icon-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICON_PATHS[iconName] + '</svg></span>';
+    }
+    // Conteúdo de exemplo: [título, descrição, etiqueta/categoria, ícone, cor]
     var DATA = {
         activities: [
-            ['Placeholder 1', 'Descrição do Placeholder 1.', 'Placeholder 1', '📐'],
-            ['Placeholder 2', 'Descrição do Placeholder 2.', 'Placeholder 2', '🖨️'],
-            ['Placeholder 3', 'Descrição do Placeholder 3.', 'Placeholder 1', '🤖'],
-            ['Placeholder 4', 'Descrição do Placeholder 4.', 'Placeholder 2', '🔥'],
-            ['Placeholder 5', 'Descrição do Placeholder 5.', 'Placeholder 1', '🛠️'],
-            ['Placeholder 6', 'Descrição do Placeholder 6.', 'Placeholder 3', '⭐']
+            ['Placeholder 1', 'Descrição do Placeholder 1.', 'Placeholder 1', 'ruler', 'blue'],
+            ['Placeholder 2', 'Descrição do Placeholder 2.', 'Placeholder 2', 'printer', 'green'],
+            ['Placeholder 3', 'Descrição do Placeholder 3.', 'Placeholder 1', 'bot', 'yellow'],
+            ['Placeholder 4', 'Descrição do Placeholder 4.', 'Placeholder 2', 'flame', 'red'],
+            ['Placeholder 5', 'Descrição do Placeholder 5.', 'Placeholder 1', 'hammer', 'blue'],
+            ['Placeholder 6', 'Descrição do Placeholder 6.', 'Placeholder 3', 'star', 'green']
         ],
         news: [
-            ['Placeholder 1', 'Descrição do Placeholder 1.', '12/06/2025', '📰'],
-            ['Placeholder 2', 'Descrição do Placeholder 2.', '05/06/2025', '🏆'],
-            ['Placeholder 3', 'Descrição do Placeholder 3.', '28/05/2025', '📅']
+            ['Placeholder 1', 'Descrição do Placeholder 1.', '12/06/2025', 'newspaper', 'blue'],
+            ['Placeholder 2', 'Descrição do Placeholder 2.', '05/06/2025', 'trophy', 'yellow'],
+            ['Placeholder 3', 'Descrição do Placeholder 3.', '28/05/2025', 'calendar', 'green']
         ]
     };
     var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
@@ -321,29 +339,33 @@
         return element;
     }
 
-    function equipmentMedia(image, placeholder) {
+    function equipmentMedia(image, iconName, accent) {
         var media = makeNode('div', 'equipment-media');
         var imageElementNode = imageElement(image);
         if (imageElementNode) {
             imageElementNode.classList.add('equipment-media-image');
             imageElementNode.style.objectFit = 'contain';
             media.appendChild(imageElementNode);
-        } else if (placeholder) {
-            media.appendChild(makeNode('div', 'ph equipment-media-placeholder', placeholder));
+        } else if (iconName) {
+            var placeholder = makeNode('div', 'ph equipment-media-placeholder');
+            placeholder.setAttribute('aria-hidden', 'true');
+            placeholder.innerHTML = iconBadgeMarkup(iconName, accent);
+            media.appendChild(placeholder);
         }
         return media;
     }
 
-    function renderEquipmentCard(equipment) {
+    function renderEquipmentCard(equipment, index) {
         var data = equipment.data || {};
         var title = data.nome || equipment.uid || 'Equipamento';
+        var accents = ['blue', 'green', 'yellow', 'red'];
         var card = makeNode('a', 'card');
         card.href = 'equipamentos.html?uid=' + encodeURIComponent(equipment.uid);
         card.setAttribute('aria-label', 'Abrir equipamento: ' + title);
         card.style.color = 'inherit';
         card.style.textDecoration = 'none';
         if (equipment.uid) card.setAttribute('data-uid', equipment.uid);
-        card.appendChild(equipmentMedia(data.imagem, '🖨️'));
+        card.appendChild(equipmentMedia(data.imagem, 'printer', accents[index % accents.length]));
 
         var body = makeNode('div', 'card-b');
         body.appendChild(makeNode('h3', null, title));
@@ -379,7 +401,7 @@
 
         var grid = makeNode('div', 'grid project-detail-grid');
         var card = makeNode('article', 'card project-detail-card');
-        card.appendChild(equipmentMedia(data.imagem, '🖨️'));
+        card.appendChild(equipmentMedia(data.imagem, 'printer', 'blue'));
         var body = makeNode('div', 'card-b');
         body.appendChild(makeNode('h2', null, title));
         if (data.categoria) body.appendChild(makeNode('span', 'tag', data.categoria));
@@ -435,7 +457,7 @@
                 return category === 'Todos' || itemCategory === category;
             });
             grid.innerHTML = '';
-            list.forEach(function (item) { grid.appendChild(renderEquipmentCard(item)); });
+            list.forEach(function (item, index) { grid.appendChild(renderEquipmentCard(item, index)); });
             status.textContent = list.length + ' equipamento(s)';
         }
 
@@ -593,16 +615,24 @@
         list.appendChild(item);
     }
 
-    function renderProjectCard(project) {
+    function renderProjectCard(project, index) {
         var title = project.data.titulo || project.uid || 'Projeto';
         var area = project.data.area_tecnica || 'Outros';
+        var accents = ['blue', 'green', 'yellow', 'red'];
         var card = makeNode('a', 'card');
         card.href = 'projetos.html?uid=' + encodeURIComponent(project.uid);
         card.setAttribute('aria-label', 'Abrir projeto: ' + title);
         card.style.color = 'inherit';
         card.style.textDecoration = 'none';
         var image = imageElement(project.data.imagem_capa);
-        card.appendChild(image || makeNode('div', 'ph', '🧩'));
+        if (image) {
+            card.appendChild(image);
+        } else {
+            var placeholder = makeNode('div', 'ph');
+            placeholder.setAttribute('aria-hidden', 'true');
+            placeholder.innerHTML = iconBadgeMarkup('cube', accents[index % accents.length]);
+            card.appendChild(placeholder);
+        }
         var body = makeNode('div', 'card-b');
         body.appendChild(makeNode('h3', null, title));
         if (project.data.resumo) body.appendChild(makeNode('p', null, project.data.resumo));
@@ -783,7 +813,7 @@
         function draw(category) {
             var filtered = projects.filter(function (project) { return category === 'Todos' || (project.data.area_tecnica || 'Outros') === category; }).slice(0, limit);
             grid.innerHTML = '';
-            filtered.forEach(function (project) { grid.appendChild(renderProjectCard(project)); });
+            filtered.forEach(function (project, index) { grid.appendChild(renderProjectCard(project, index)); });
             status.textContent = filtered.length + ' projeto(s)';
         }
         box.querySelectorAll('.chip').forEach(function (button) {
@@ -944,6 +974,198 @@
         });
     }
 
+    function galleryArrowButton(className, label, direction) {
+        var button = makeNode('button', className);
+        button.type = 'button';
+        button.setAttribute('aria-label', label);
+        button.innerHTML = direction === 'previous'
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>';
+        return button;
+    }
+
+    function renderAboutGallery(container, photos) {
+        container.innerHTML = '';
+        var gallery = makeNode('div', 'space-gallery-viewer');
+        var previous = galleryArrowButton('space-gallery-arrow space-gallery-arrow--previous', 'Fotos anteriores', 'previous');
+        var next = galleryArrowButton('space-gallery-arrow space-gallery-arrow--next', 'Próximas fotos', 'next');
+        var viewport = makeNode('div', 'space-gallery-viewport');
+        viewport.setAttribute('role', 'region');
+        viewport.setAttribute('aria-label', 'Fotos do Espaço Maker');
+        var track = makeNode('div', 'space-gallery-track');
+        var lightbox = makeNode('div', 'space-lightbox');
+        lightbox.hidden = true;
+        lightbox.tabIndex = -1;
+        lightbox.setAttribute('role', 'dialog');
+        lightbox.setAttribute('aria-modal', 'true');
+        lightbox.setAttribute('aria-label', 'Galeria do espaço');
+
+        var panel = makeNode('div', 'space-lightbox-panel');
+        var toolbar = makeNode('div', 'space-lightbox-toolbar');
+        var counter = makeNode('p', 'space-lightbox-counter');
+        counter.setAttribute('aria-live', 'polite');
+        var close = makeNode('button', 'space-lightbox-close', '×');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Fechar imagem ampliada');
+        toolbar.appendChild(counter);
+        toolbar.appendChild(close);
+
+        var media = makeNode('div', 'space-lightbox-media');
+        var lightboxPrevious = galleryArrowButton('space-lightbox-arrow space-lightbox-arrow--previous', 'Foto anterior', 'previous');
+        var lightboxNext = galleryArrowButton('space-lightbox-arrow space-lightbox-arrow--next', 'Próxima foto', 'next');
+        var expandedImage = makeNode('img', 'space-lightbox-image');
+        var caption = makeNode('p', 'space-lightbox-caption');
+        media.appendChild(lightboxPrevious);
+        media.appendChild(expandedImage);
+        media.appendChild(lightboxNext);
+        panel.appendChild(toolbar);
+        panel.appendChild(media);
+        panel.appendChild(caption);
+        lightbox.appendChild(panel);
+        document.body.appendChild(lightbox);
+
+        viewport.appendChild(track);
+        gallery.appendChild(previous);
+        gallery.appendChild(viewport);
+        gallery.appendChild(next);
+        container.appendChild(gallery);
+
+        var activeIndex = 0;
+        var returnFocus = null;
+        var previousBodyOverflow = '';
+        function showPhoto(index) {
+            activeIndex = index;
+            var photo = photos[activeIndex];
+            expandedImage.src = photo.src;
+            expandedImage.alt = photo.alt;
+            caption.textContent = photo.caption;
+            caption.hidden = !photo.caption;
+            counter.textContent = (activeIndex + 1) + ' / ' + photos.length;
+            lightboxPrevious.disabled = activeIndex === 0;
+            lightboxNext.disabled = activeIndex === photos.length - 1;
+        }
+        function closeLightbox() {
+            if (lightbox.hidden) return;
+            lightbox.hidden = true;
+            document.body.style.overflow = previousBodyOverflow;
+            if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
+            returnFocus = null;
+        }
+        function openLightbox(index, trigger) {
+            returnFocus = trigger;
+            previousBodyOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+            showPhoto(index);
+            lightbox.hidden = false;
+            close.focus();
+        }
+        function handleLightboxKeydown(event) {
+            if (lightbox.hidden) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeLightbox();
+            } else if (event.key === 'ArrowLeft' && activeIndex > 0) {
+                event.preventDefault();
+                showPhoto(activeIndex - 1);
+            } else if (event.key === 'ArrowRight' && activeIndex < photos.length - 1) {
+                event.preventDefault();
+                showPhoto(activeIndex + 1);
+            } else if (event.key === 'Tab') {
+                var focusableButtons = Array.prototype.slice.call(panel.querySelectorAll('button:not(:disabled)'));
+                var firstButton = focusableButtons[0];
+                var lastButton = focusableButtons[focusableButtons.length - 1];
+                if (event.shiftKey && document.activeElement === firstButton) {
+                    event.preventDefault();
+                    lastButton.focus();
+                } else if (!event.shiftKey && document.activeElement === lastButton) {
+                    event.preventDefault();
+                    firstButton.focus();
+                }
+            }
+        }
+        function updateGalleryArrows() {
+            var hasOverflow = viewport.scrollWidth > viewport.clientWidth + 1;
+            var atStart = viewport.scrollLeft <= 1;
+            var atEnd = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 1;
+            gallery.classList.toggle('has-overflow', hasOverflow);
+            previous.disabled = !hasOverflow || atStart;
+            next.disabled = !hasOverflow || atEnd;
+        }
+        function scrollGallery(direction) {
+            viewport.scrollBy({
+                left: direction * Math.max(viewport.clientWidth * 0.85, 180),
+                behavior: 'smooth'
+            });
+        }
+
+        photos.forEach(function (photo, index) {
+            var thumb = makeNode('button', 'space-gallery-thumb');
+            thumb.type = 'button';
+            thumb.setAttribute('aria-haspopup', 'dialog');
+            thumb.setAttribute('aria-label', 'Abrir foto ' + (index + 1) + ' de ' + photos.length + (photo.caption ? ': ' + photo.caption : ''));
+            var image = makeNode('img', 'space-gallery-image');
+            image.alt = photo.alt;
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            image.addEventListener('load', updateGalleryArrows);
+            image.addEventListener('error', function () {
+                console.error('Não foi possível carregar uma imagem da galeria do espaço.', photo.src);
+                updateGalleryArrows();
+            });
+            image.src = photo.src;
+            thumb.appendChild(image);
+            thumb.addEventListener('click', function () { openLightbox(index, thumb); });
+            track.appendChild(thumb);
+        });
+
+        previous.addEventListener('click', function () { scrollGallery(-1); });
+        next.addEventListener('click', function () { scrollGallery(1); });
+        viewport.addEventListener('scroll', updateGalleryArrows, { passive: true });
+        window.addEventListener('resize', updateGalleryArrows, { passive: true });
+        if (typeof ResizeObserver !== 'undefined') {
+            var galleryObserver = new ResizeObserver(updateGalleryArrows);
+            galleryObserver.observe(viewport);
+            galleryObserver.observe(track);
+        }
+
+        lightboxPrevious.addEventListener('click', function () {
+            if (activeIndex > 0) showPhoto(activeIndex - 1);
+        });
+        lightboxNext.addEventListener('click', function () {
+            if (activeIndex < photos.length - 1) showPhoto(activeIndex + 1);
+        });
+        close.addEventListener('click', closeLightbox);
+        lightbox.addEventListener('click', function (event) {
+            if (!event.target.closest('.space-lightbox-image') && !event.target.closest('button')) closeLightbox();
+        });
+        document.addEventListener('keydown', handleLightboxKeydown);
+        requestAnimationFrame(updateGalleryArrows);
+    }
+
+    function loadAboutGallery(container) {
+        setVisibleMessage(container, 'Carregando galeria...');
+        fetchPrismicDocuments('sobre').then(function (documents) {
+            var about = documents[0];
+            var rows = about && about.data && Array.isArray(about.data.galeria) ? about.data.galeria : [];
+            var photos = rows.map(function (item) {
+                var image = item && item.imagem || {};
+                var src = safeHttpUrl(image.url);
+                var caption = item && typeof item.legenda === 'string' ? item.legenda.trim() : '';
+                var alt = typeof image.alt === 'string' ? image.alt.trim() : '';
+                var text = caption || alt;
+                return src ? { src: src, alt: text, caption: text } : null;
+            }).filter(Boolean);
+            if (!photos.length) {
+                setVisibleMessage(container, 'A galeria ainda não possui fotos publicadas.');
+                return;
+            }
+            renderAboutGallery(container, photos);
+        }).catch(function (error) {
+            console.error('Erro ao carregar a galeria do Prismic.', error);
+            setVisibleMessage(container, 'Não foi possível carregar a galeria no momento.');
+        });
+    }
+
     // Preferências de aparência
     var colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
     var themeMode = 'system';
@@ -1077,12 +1299,15 @@
         var grid = box.querySelector('.grid'), st = box.querySelector('[role=status]');
         function draw(cat) {
             var list = items.filter(function (i) { return cat === 'Todos' || i[2] === cat; }).slice(0, limit);
-            grid.innerHTML = list.map(function (i) { return '<article class="card"><div class="ph" aria-hidden="true">' + i[3] + '</div><div class="card-b"><h3>' + esc(i[0]) + '</h3><p>' + esc(i[1]) + '</p><span class="tag">' + esc(i[2]) + '</span></div></article>'; }).join('');
+            grid.innerHTML = list.map(function (i) { return '<article class="card"><div class="ph" aria-hidden="true">' + iconBadgeMarkup(i[3], i[4]) + '</div><div class="card-b"><h3>' + esc(i[0]) + '</h3><p>' + esc(i[1]) + '</p><span class="tag">' + esc(i[2]) + '</span></div></article>'; }).join('');
             st.textContent = list.length + ' resultado(s)';
         }
         box.querySelectorAll('.chip').forEach(function (b) { b.addEventListener('click', function () { box.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(b.textContent); }); });
         draw('Todos');
     });
+
+    var aboutGallery = document.querySelector('[data-space-gallery]');
+    if (aboutGallery) loadAboutGallery(aboutGallery);
 
     var eventList = document.querySelector('.events');
     if (eventList) loadEvents(eventList);
