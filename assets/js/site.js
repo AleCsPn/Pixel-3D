@@ -32,6 +32,11 @@
     var prismicRequests = {};
     var modelModuleRequests = {};
     var modelBlobUrls = [];
+    var production3MFModuleRequest = null;
+    var siteScript = document.currentScript;
+    var production3MFParserUrl = siteScript && siteScript.src
+        ? new URL('three-mf-production-parser.js', siteScript.src).href
+        : new URL('assets/js/three-mf-production-parser.js', location.href).href;
 
     window.addEventListener('pagehide', function () {
         modelBlobUrls.forEach(function (url) { URL.revokeObjectURL(url); });
@@ -153,6 +158,59 @@
         status.hidden = hidden;
     }
 
+    function loadProduction3MFModules() {
+        if (!production3MFModuleRequest) {
+            production3MFModuleRequest = Promise.all([
+                import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm'),
+                import(production3MFParserUrl)
+            ]).then(function (modules) {
+                return { unzipSync: modules[0].unzipSync, parseProduction3MF: modules[1].parseProduction3MF };
+            }).catch(function (error) {
+                production3MFModuleRequest = null;
+                throw error;
+            });
+        }
+        return production3MFModuleRequest;
+    }
+
+    function hasRenderableMesh(object) {
+        if (!object || typeof object.traverse !== 'function') return false;
+        var found = false;
+        object.traverse(function (child) {
+            if (child.isMesh && child.geometry && child.geometry.getAttribute('position')
+                && child.geometry.getAttribute('position').count > 0) found = true;
+        });
+        return found;
+    }
+
+    function loadProduction3MFFallback(url, modules, primaryError) {
+        return fetch(url).then(function (response) {
+            if (!response.ok) throw new Error('O proxy respondeu com status ' + response.status + '.');
+            return response.arrayBuffer();
+        }).then(function (arrayBuffer) {
+            return loadProduction3MFModules().then(function (fallbackModules) {
+                return fallbackModules.parseProduction3MF(arrayBuffer, modules.THREE, fallbackModules.unzipSync);
+            });
+        }).catch(function (fallbackError) {
+            if (primaryError) {
+                throw new Error('ThreeMFLoader falhou (' + primaryError.message + ') e o parser Production Extension também falhou (' + fallbackError.message + ').');
+            }
+            throw fallbackError;
+        });
+    }
+
+    function load3MF(loader, url, modules) {
+        return loader.loadAsync(url).then(function (loaded) {
+            if (hasRenderableMesh(loaded)) return loaded;
+            var emptyModelError = new Error('ThreeMFLoader não encontrou malhas renderizáveis.');
+            console.warn(emptyModelError.message, 'Tentando parser Production Extension.');
+            return loadProduction3MFFallback(url, modules, emptyModelError);
+        }, function (error) {
+            console.warn('ThreeMFLoader não conseguiu interpretar o arquivo. Tentando parser Production Extension.', error);
+            return loadProduction3MFFallback(url, modules, error);
+        });
+    }
+
     function watchModelViewer(viewer, status) {
         viewer.addEventListener('load', function () {
             setModelStatus(status, 'Visualização 3D pronta.', false);
@@ -175,7 +233,8 @@
         loadModelModules(extension).then(function (modules) {
             var THREE = modules.THREE;
             var loader = new modules.Loader();
-            return loader.loadAsync(fetchUrl).then(function (loaded) {
+            var load = extension === '3mf' ? load3MF(loader, fetchUrl, modules) : loader.loadAsync(fetchUrl);
+            return load.then(function (loaded) {
                 var model;
                 if (extension === 'stl') {
                     if (!loaded.attributes.normal) loaded.computeVertexNormals();
