@@ -33,6 +33,7 @@
     var modelModuleRequests = {};
     var modelBlobUrls = [];
     var production3MFModuleRequest = null;
+    var modelViewerModuleRequest = null;
     var siteScript = document.currentScript;
     var production3MFParserUrl = siteScript && siteScript.src
         ? new URL('three-mf-production-parser.js', siteScript.src).href
@@ -158,6 +159,35 @@
         status.hidden = hidden;
     }
 
+    function loadModelViewerElement() {
+        if (!window.customElements) return Promise.reject(new Error('Este navegador não oferece suporte a visualização 3D.'));
+        if (window.customElements.get('model-viewer')) return Promise.resolve();
+        if (!modelViewerModuleRequest) {
+            modelViewerModuleRequest = new Promise(function (resolve, reject) {
+                var main = document.getElementById('main');
+                var source = main && safeHttpUrl(main.getAttribute('data-model-viewer-src'));
+                if (!source) {
+                    reject(new Error('Não foi possível localizar o módulo do visualizador 3D.'));
+                    return;
+                }
+                var script = document.createElement('script');
+                script.type = 'module';
+                script.src = source;
+                script.onload = function () {
+                    window.customElements.whenDefined('model-viewer').then(resolve, reject);
+                };
+                script.onerror = function () {
+                    reject(new Error('Não foi possível carregar o módulo do visualizador 3D.'));
+                };
+                document.head.appendChild(script);
+            }).catch(function (error) {
+                modelViewerModuleRequest = null;
+                throw error;
+            });
+        }
+        return modelViewerModuleRequest;
+    }
+
     function loadProduction3MFModules() {
         if (!production3MFModuleRequest) {
             production3MFModuleRequest = Promise.all([
@@ -211,26 +241,25 @@
         });
     }
 
-    function watchModelViewer(viewer, status) {
+    function watchModelViewer(viewer, status, onLoad, onError) {
         viewer.addEventListener('load', function () {
-            setModelStatus(status, 'Visualização 3D pronta.', false);
+            setModelStatus(status, '', true);
+            onLoad();
         });
         viewer.addEventListener('error', function (event) {
             console.error('O model-viewer não conseguiu renderizar o modelo 3D.', event.detail || event);
-            setModelStatus(status, 'Não foi possível exibir o modelo 3D. Você ainda pode baixar o arquivo original.', false);
+            onError('Não foi possível exibir o modelo 3D. Você ainda pode baixar o arquivo original.');
         });
     }
 
-    function prepareModelViewer(url, extension, viewer, status) {
+    function prepareModelViewer(url, extension, viewer) {
         var fetchUrl = resolveModelFetchUrl(url);
         if (extension !== 'stl' && extension !== '3mf') {
-            setModelStatus(status, 'Carregando visualização 3D...', false);
             viewer.setAttribute('src', fetchUrl);
-            return;
+            return Promise.resolve();
         }
 
-        setModelStatus(status, 'Preparando visualização 3D...', false);
-        loadModelModules(extension).then(function (modules) {
+        return loadModelModules(extension).then(function (modules) {
             var THREE = modules.THREE;
             var loader = new modules.Loader();
             var load = extension === '3mf' ? load3MF(loader, fetchUrl, modules) : loader.loadAsync(fetchUrl);
@@ -269,11 +298,7 @@
             }
             var blobUrl = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
             modelBlobUrls.push(blobUrl);
-            setModelStatus(status, 'Carregando visualização 3D...', false);
             viewer.setAttribute('src', blobUrl);
-        }).catch(function (error) {
-            console.error('Não foi possível preparar o modelo 3D.', error);
-            setModelStatus(status, 'Não foi possível preparar o modelo 3D. Você ainda pode baixar o arquivo original.', false);
         });
     }
 
@@ -469,6 +494,7 @@
             var modelHeading = makeNode('h3', null, 'Visualização 3D');
             modelHeading.id = 'project-model-heading';
             modelSection.appendChild(modelHeading);
+            var stage = makeNode('div', 'project-model-stage');
             var viewer = makeNode('model-viewer', 'project-model-viewer');
             viewer.setAttribute('alt', 'Modelo 3D do projeto ' + title);
             viewer.setAttribute('camera-controls', '');
@@ -477,15 +503,81 @@
             viewer.setAttribute('loading', 'lazy');
             var poster = data.imagem_capa && safeHttpUrl(data.imagem_capa.url);
             if (poster) viewer.setAttribute('poster', poster);
+            viewer.hidden = true;
+
+            var launcher = makeNode('div', 'project-model-launcher');
+            if (poster) {
+                var cover = makeNode('img', 'project-model-cover');
+                cover.src = poster;
+                cover.alt = '';
+                cover.setAttribute('aria-hidden', 'true');
+                launcher.appendChild(cover);
+            }
+            var launchContent = makeNode('div', 'project-model-launch-content');
+            launchContent.appendChild(makeNode('span', 'project-model-icon', '3D'));
+            launchContent.appendChild(makeNode('p', 'project-model-description', 'Visualização interativa 3D • clique para carregar'));
             var modelStatus = makeNode('p', 'project-model-status');
             modelStatus.setAttribute('role', 'status');
             modelStatus.hidden = true;
-            watchModelViewer(viewer, modelStatus);
-            modelSection.appendChild(modelStatus);
-            modelSection.appendChild(viewer);
+            launchContent.appendChild(modelStatus);
+            var loadButton = makeNode('button', 'btn btn-primary project-model-load', 'Visualizar em 3D');
+            loadButton.type = 'button';
+            launchContent.appendChild(loadButton);
+            var retryButton = makeNode('button', 'btn btn-outline-primary project-model-retry', 'Tentar novamente');
+            retryButton.type = 'button';
+            retryButton.hidden = true;
+            launchContent.appendChild(retryButton);
+            launcher.appendChild(launchContent);
+
+            function showModelError(message, error) {
+                if (error) console.error('Não foi possível preparar o modelo 3D.', error);
+                stage.classList.remove('is-loading');
+                stage.classList.add('has-error');
+                stage.setAttribute('aria-busy', 'false');
+                viewer.hidden = true;
+                loadButton.disabled = false;
+                loadButton.hidden = true;
+                loadButton.textContent = 'Visualizar em 3D';
+                retryButton.disabled = false;
+                retryButton.hidden = false;
+                setModelStatus(modelStatus, message, false);
+            }
+
+            function showModelReady() {
+                stage.classList.remove('is-loading', 'has-error');
+                stage.setAttribute('aria-busy', 'false');
+                launcher.hidden = true;
+                viewer.hidden = false;
+            }
+
+            function startModelLoad() {
+                if (stage.classList.contains('is-loading')) return;
+                stage.classList.remove('has-error');
+                stage.classList.add('is-loading');
+                stage.setAttribute('aria-busy', 'true');
+                launcher.hidden = false;
+                viewer.hidden = false;
+                viewer.removeAttribute('src');
+                loadButton.disabled = true;
+                loadButton.hidden = false;
+                loadButton.textContent = 'Carregando...';
+                retryButton.disabled = true;
+                retryButton.hidden = true;
+                setModelStatus(modelStatus, 'Baixando e preparando modelo 3D...', false);
+                loadModelViewerElement()
+                    .then(function () { return prepareModelViewer(modelUrl, modelFileExtension(modelUrl), viewer); })
+                    .catch(function (error) {
+                        showModelError('Não foi possível carregar o modelo 3D. Você ainda pode baixar o arquivo original.', error);
+                    });
+            }
+
+            loadButton.addEventListener('click', startModelLoad);
+            retryButton.addEventListener('click', startModelLoad);
+            watchModelViewer(viewer, modelStatus, showModelReady, showModelError);
+            stage.appendChild(viewer);
+            stage.appendChild(launcher);
+            modelSection.appendChild(stage);
             body.appendChild(modelSection);
-            var modelExtension = modelFileExtension(modelUrl);
-            prepareModelViewer(modelUrl, modelExtension, viewer, modelStatus);
         } else if (modelLink && modelLink.url) {
             console.error('O link do modelo 3D do projeto não é uma URL HTTP(S) válida.');
         }
@@ -493,7 +585,7 @@
         var downloadLink = data.arquivo_download && safeHttpUrl(data.arquivo_download.url);
         var downloadUrl = downloadLink || modelUrl;
         if (downloadUrl) {
-            var download = makeNode('a', 'btn btn-primary', downloadLink ? 'Baixar arquivos do projeto' : 'Baixar modelo 3D');
+            var download = makeNode('a', 'btn btn-primary', downloadLink ? 'Baixar arquivos' : 'Baixar modelo 3D');
             download.href = downloadUrl;
             download.setAttribute('download', '');
             download.setAttribute('aria-label', download.textContent + ': ' + title);
