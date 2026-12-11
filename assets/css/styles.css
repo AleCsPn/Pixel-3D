@@ -584,6 +584,7 @@ html[data-contrast="hc"] nav li a:hover {
   display: grid;
   gap: 0.65rem;
   margin-top: 0.75rem;
+  min-width: 0;
 }
 .project-model h3 {
   margin: 0;
@@ -592,15 +593,18 @@ html[data-contrast="hc"] nav li a:hover {
   display: block;
   width: 100%;
   max-width: 100%;
-  height: clamp(320px, 55vh, 520px);
+  height: clamp(360px, 55vh, 520px);
+  min-height: 360px;
   border: 1px solid var(--bd);
   border-radius: var(--r);
   background: linear-gradient(135deg, var(--logo-purple-soft), var(--logo-teal-soft));
+  pointer-events: auto;
 }
 .project-model-status {
   margin: 0;
   color: var(--mut);
   font-size: 0.9rem;
+  pointer-events: none;
 }
 .project-model + .btn {
   align-self: flex-start;

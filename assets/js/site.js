@@ -146,48 +146,73 @@
         });
     }
 
+    function setModelStatus(status, message, hidden) {
+        status.textContent = message;
+        status.hidden = hidden;
+    }
+
+    function watchModelViewer(viewer, status) {
+        viewer.addEventListener('load', function () {
+            setModelStatus(status, 'Visualização 3D pronta.', false);
+        });
+        viewer.addEventListener('error', function (event) {
+            console.error('O model-viewer não conseguiu renderizar o modelo 3D.', event.detail || event);
+            setModelStatus(status, 'Não foi possível exibir o modelo 3D. Você ainda pode baixar o arquivo original.', false);
+        });
+    }
+
     function prepareModelViewer(url, extension, viewer, status) {
         var fetchUrl = resolveModelFetchUrl(url);
         if (extension !== 'stl' && extension !== '3mf') {
+            setModelStatus(status, 'Carregando visualização 3D...', false);
             viewer.setAttribute('src', fetchUrl);
             return;
         }
 
-        status.hidden = false;
-        status.textContent = 'Preparando visualização 3D...';
+        setModelStatus(status, 'Preparando visualização 3D...', false);
         loadModelModules(extension).then(function (modules) {
             var THREE = modules.THREE;
             var loader = new modules.Loader();
             return loader.loadAsync(fetchUrl).then(function (loaded) {
-                var scene = new THREE.Scene();
+                var model;
                 if (extension === 'stl') {
                     if (!loaded.attributes.normal) loaded.computeVertexNormals();
-                    loaded.computeBoundingBox();
-                    loaded.center();
-                    scene.add(new THREE.Mesh(loaded, new THREE.MeshStandardMaterial({
-                        color: 0x5a3487,
-                        roughness: 0.72,
-                        metalness: 0.04
-                    })));
+                    model = new THREE.Mesh(loaded, new THREE.MeshStandardMaterial({
+                        color: 0xc5cbd3,
+                        roughness: 0.68,
+                        metalness: 0.08,
+                        side: THREE.DoubleSide
+                    }));
                 } else {
-                    var bounds = new THREE.Box3().setFromObject(loaded);
-                    var center = bounds.getCenter(new THREE.Vector3());
-                    loaded.position.sub(center);
-                    scene.add(loaded);
+                    model = loaded;
                 }
-                return exportModelAsGlb(scene, modules.GLTFExporter);
+
+                var bounds = new THREE.Box3().setFromObject(model);
+                var center = bounds.getCenter(new THREE.Vector3());
+                var size = bounds.getSize(new THREE.Vector3());
+                var largestDimension = Math.max(size.x, size.y, size.z);
+                if (!Number.isFinite(largestDimension) || largestDimension <= 0) {
+                    throw new Error('O modelo não possui dimensões válidas.');
+                }
+                model.position.sub(center);
+                var normalizedModel = new THREE.Group();
+                normalizedModel.add(model);
+                normalizedModel.scale.setScalar(1.5 / largestDimension);
+                var normalizedScene = new THREE.Scene();
+                normalizedScene.add(normalizedModel);
+                return exportModelAsGlb(normalizedScene, modules.GLTFExporter);
             });
         }).then(function (glb) {
-            if (!(glb instanceof ArrayBuffer)) throw new Error('O conversor não retornou um arquivo GLB válido.');
+            if (!(glb instanceof ArrayBuffer) || glb.byteLength === 0) {
+                throw new Error('O conversor não retornou um arquivo GLB válido.');
+            }
             var blobUrl = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
             modelBlobUrls.push(blobUrl);
+            setModelStatus(status, 'Carregando visualização 3D...', false);
             viewer.setAttribute('src', blobUrl);
-            status.hidden = true;
-            status.textContent = '';
         }).catch(function (error) {
             console.error('Não foi possível preparar o modelo 3D.', error);
-            status.hidden = false;
-            status.textContent = 'Não foi possível carregar a visualização 3D. Você ainda pode baixar o arquivo original.';
+            setModelStatus(status, 'Não foi possível preparar o modelo 3D. Você ainda pode baixar o arquivo original.', false);
         });
     }
 
@@ -394,6 +419,7 @@
             var modelStatus = makeNode('p', 'project-model-status');
             modelStatus.setAttribute('role', 'status');
             modelStatus.hidden = true;
+            watchModelViewer(viewer, modelStatus);
             modelSection.appendChild(modelStatus);
             modelSection.appendChild(viewer);
             body.appendChild(modelSection);
