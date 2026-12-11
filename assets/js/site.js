@@ -1,6 +1,14 @@
 (function () {
     'use strict';
-    var NAV = [['Início', 'index.html'], ['Sobre', 'sobre.html'], ['Projetos', 'projetos.html'], ['Atividades', 'atividades.html'], ['Equipamentos', 'equipamentos.html'], ['Eventos', 'noticias.html'], ['Contato', 'contato.html']];
+    var NAV = [
+        ['Início', 'index.html'],
+        ['Sobre', 'sobre.html'],
+        ['Projetos', 'projetos.html'],
+        ['Atividades', 'atividades.html'],
+        ['Equipamentos', 'equipamentos.html', [['Equipamentos', 'equipamentos.html'], ['Links Úteis', 'links-uteis.html']]],
+        ['Eventos', 'noticias.html'],
+        ['Contato', 'contato.html']
+    ];
     // Conteúdo de exemplo: [título, descrição, etiqueta/categoria, ícone]
     var DATA = {
         activities: [
@@ -772,7 +780,19 @@
         h.className = 'site-header';
         h.innerHTML = '<div class="container bar"><a class="brand" href="index.html" aria-label="Pixel-3D, página inicial">' + logo + '</a>' +
             '<button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>' +
-            '<nav id="nav" aria-label="Principal"><ul>' + NAV.map(function (n) { return '<li><a href="' + n[1] + '"' + (n[1] === page ? ' aria-current="page"' : '') + '>' + n[0] + '</a></li>'; }).join('') + '</ul></nav>' +
+            '<nav id="nav" aria-label="Principal"><ul>' + NAV.map(function (n) {
+                var hasChildren = !!n[2];
+                var childIsCurrent = hasChildren && n[2].some(function (child) { return child[1] === page; });
+                var className = hasChildren ? ' class="nav-dropdown' + (childIsCurrent ? ' is-current-section' : '') + '"' : '';
+                var link = '<a href="' + n[1] + '"' + (!hasChildren && n[1] === page ? ' aria-current="page"' : '') + '>' +
+                    n[0] + (hasChildren ? '<span class="nav-caret" aria-hidden="true">▾</span>' : '') + '</a>';
+                if (!hasChildren) return '<li' + className + '>' + link + '</li>';
+                var submenu = '<ul class="nav-dropdown-menu" aria-label="Links de Equipamentos">' + n[2].map(function (child) {
+                    var current = child[1] === page;
+                    return '<li><a href="' + child[1] + '"' + (current ? ' aria-current="page"' : '') + '>' + child[0] + '</a></li>';
+                }).join('') + '</ul>';
+                return '<li' + className + '>' + link + submenu + '</li>';
+            }).join('') + '</ul></nav>' +
             '<div class="appearance"><button class="icon-btn appearance-toggle" type="button" id="appearance-toggle" aria-label="Preferências de aparência" aria-haspopup="true" aria-expanded="false" aria-controls="appearance-menu">◐ <span class="sr">Aparência</span></button>' +
             '<div class="appearance-menu" id="appearance-menu" role="radiogroup" aria-label="Tema do site" hidden>' +
             '<button type="button" role="radio" data-mode="system">◉ <span>Seguir sistema</span></button>' +
