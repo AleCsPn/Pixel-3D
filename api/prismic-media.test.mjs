@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import handler from './prismic-media.js';
+import { GET } from './prismic-media.js';
 
 const originalFetch = globalThis.fetch;
+const originalConsoleError = console.error;
 
 afterEach(() => {
     globalThis.fetch = originalFetch;
+    console.error = originalConsoleError;
 });
 
 test('proxies Prismic filenames with spaces, parentheses, accents, and punctuation', async () => {
@@ -14,7 +16,7 @@ test('proxies Prismic filenames with spaces, parentheses, accents, and punctuati
         requestedUrls.push({ url: String(url), options });
         return new Response('model-bytes', {
             status: 200,
-            headers: { 'Content-Type': 'model/gltf-binary' }
+            headers: { 'Content-Type': 'model/gltf-binary', 'Content-Length': '11' }
         });
     };
 
@@ -26,10 +28,11 @@ test('proxies Prismic filenames with spaces, parentheses, accents, and punctuati
 
     for (const filename of filenames) {
         const request = new Request('https://pixel.test/api/prismic-media?path=' + encodeURIComponent(filename));
-        const response = await handler(request);
+        const response = await GET(request);
 
         assert.equal(response.status, 200);
         assert.equal(response.headers.get('Content-Type'), 'model/gltf-binary');
+        assert.equal(response.headers.get('Content-Length'), '11');
         assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
         assert.equal(response.headers.get('Cache-Control'), 'public, max-age=86400');
         assert.equal(await response.text(), 'model-bytes');
@@ -63,9 +66,40 @@ test('rejects traversal, absolute, and backslash paths without fetching upstream
 
     for (const path of invalidPaths) {
         const request = new Request('https://pixel.test/api/prismic-media?path=' + encodeURIComponent(path));
-        const response = await handler(request);
+        const response = await GET(request);
         assert.equal(response.status, 400, path);
     }
 
     assert.equal(fetchCount, 0);
+});
+
+test('returns upstream error status and content headers', async () => {
+    globalThis.fetch = async () => new Response('not found', {
+        status: 404,
+        headers: { 'Content-Type': 'text/plain', 'Content-Length': '9' }
+    });
+
+    const response = await GET(new Request('https://pixel.test/api/prismic-media?path=missing.stl'));
+
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('Content-Type'), 'text/plain');
+    assert.equal(response.headers.get('Content-Length'), '9');
+});
+
+test('exposes unexpected errors in a CORS-enabled 500 response', async () => {
+    let loggedError;
+    console.error = (error) => {
+        loggedError = error;
+    };
+    globalThis.fetch = async () => {
+        throw new Error('simulated upstream failure');
+    };
+
+    const response = await GET(new Request('https://pixel.test/api/prismic-media?path=model.stl'));
+
+    assert.equal(response.status, 500);
+    assert.equal(response.headers.get('Content-Type'), 'text/plain; charset=utf-8');
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(await response.text(), 'Proxy error: simulated upstream failure');
+    assert.equal(loggedError.message, 'simulated upstream failure');
 });
