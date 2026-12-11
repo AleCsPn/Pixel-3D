@@ -19,7 +19,10 @@
         newspaper: '<path d="M4 4h14v16H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M18 8h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/><path d="M7 8h8M7 12h8M7 16h5"/>',
         trophy: '<path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>',
         calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
-        cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m12 12 8-4.5M12 12v9m0-9-8-4.5"/>'
+        cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m12 12 8-4.5M12 12v9m0-9-8-4.5"/>',
+        bookOpen: '<path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h4a3 3 0 0 1 3 3 3 3 0 0 1 3-3h4a2 2 0 0 1 2 2v13"/><path d="M3 18a2 2 0 0 0 2 2h4a3 3 0 0 1 3 1 3 3 0 0 1 3-1h4a2 2 0 0 0 2-2"/>',
+        users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+        package: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>'
     };
     function iconBadgeMarkup(iconName, accent) {
         if (!ICON_PATHS[iconName] || ['blue', 'green', 'yellow', 'red'].indexOf(accent) === -1) {
@@ -110,6 +113,21 @@
         if (className) element.className = className;
         if (text !== undefined && text !== null) element.textContent = text;
         return element;
+    }
+
+    function makeInlineIcon(name, className) {
+        if (!ICON_PATHS[name]) throw new Error('Ícone de atividade desconhecido: ' + name);
+        var svg = makeNode('svg', className);
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.8');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        svg.innerHTML = ICON_PATHS[name];
+        return svg;
     }
 
     function safeHttpUrl(value) {
@@ -412,6 +430,182 @@
         card.appendChild(body);
         grid.appendChild(card);
         box.appendChild(grid);
+    }
+
+    function activityAccent(index) {
+        return ['blue', 'green', 'yellow', 'red'][index % 4];
+    }
+
+    function activityCover(image, title) {
+        var url = image && safeHttpUrl(image.url);
+        if (!url) return null;
+        var cover = makeNode('img', 'activity-cover');
+        cover.src = url;
+        cover.alt = image.alt || title;
+        cover.loading = 'lazy';
+        cover.decoding = 'async';
+        if (image.dimensions) {
+            var width = Number(image.dimensions.width);
+            var height = Number(image.dimensions.height);
+            if (Number.isFinite(width) && width > 0) cover.width = width;
+            if (Number.isFinite(height) && height > 0) cover.height = height;
+        }
+        return cover;
+    }
+
+    function activityImagePlaceholder(accent, className) {
+        var placeholder = makeNode('div', className);
+        placeholder.setAttribute('aria-hidden', 'true');
+        var badge = makeNode('span', 'activity-icon-badge activity-icon-badge--' + accent);
+        badge.appendChild(makeInlineIcon('bookOpen', 'activity-placeholder-icon'));
+        placeholder.appendChild(badge);
+        return placeholder;
+    }
+
+    function appendActivityInfo(container, label, value, iconName, accent) {
+        var text = typeof value === 'string' ? value.trim() : '';
+        if (!text) return false;
+        var row = makeNode('div', 'activity-info-row');
+        row.appendChild(makeInlineIcon(iconName, 'activity-meta-icon activity-meta-icon--' + accent));
+        var content = makeNode('div');
+        content.appendChild(makeNode('strong', 'activity-info-label', label));
+        content.appendChild(makeNode('p', 'activity-info-value', text));
+        row.appendChild(content);
+        container.appendChild(row);
+        return true;
+    }
+
+    function appendActivityRichSection(container, title, blocks) {
+        if (!Array.isArray(blocks) || !blocks.length) return;
+        var section = makeNode('section', 'activity-detail-content');
+        section.appendChild(makeNode('h3', null, title));
+        appendRichText(section, blocks);
+        container.appendChild(section);
+    }
+
+    function truncateActivityText(text, limit) {
+        if (text.length <= limit) return text;
+        return text.slice(0, limit - 1).trim() + '…';
+    }
+
+    function renderActivityCard(activity, index) {
+        var data = activity.data || {};
+        var title = data.titulo || activity.uid || 'Atividade';
+        var type = data.tipo === 'Curso' || data.tipo === 'Oficina' ? data.tipo : '';
+        var accent = activityAccent(index);
+        var card = makeNode('a', 'card activity-card');
+        card.href = 'atividades.html?uid=' + encodeURIComponent(activity.uid);
+        card.setAttribute('aria-label', 'Abrir atividade: ' + title);
+        var cover = activityCover(data.imagem, title);
+        card.appendChild(cover || activityImagePlaceholder(accent, 'activity-cover-placeholder'));
+
+        var body = makeNode('div', 'card-b activity-card-body');
+        body.appendChild(makeNode('span', 'tag activity-type', type || 'Atividade'));
+        body.appendChild(makeNode('h3', null, title));
+        var description = truncateActivityText(richTextToPlainText(data.descricao || []), 150);
+        if (description) body.appendChild(makeNode('p', 'activity-summary', description));
+
+        var materials = truncateActivityText(richTextToPlainText(data.materiais || []), 100);
+        var information = makeNode('div', 'activity-card-information');
+        appendActivityInfo(information, 'Público-alvo', data.publico_alvo, 'users', accent);
+        appendActivityInfo(information, 'Materiais e Recursos', materials, 'package', activityAccent(index + 1));
+        if (information.childNodes.length) body.appendChild(information);
+        body.appendChild(makeNode('span', 'activity-card-action', 'Ver detalhes'));
+        card.appendChild(body);
+        return card;
+    }
+
+    function renderActivityDetail(box, activity) {
+        if (!activity) {
+            renderDetailError(
+                box,
+                'Atividade não encontrada',
+                'Esta atividade não está publicada ou o endereço está incorreto.',
+                'atividades.html',
+                '← Todas as atividades'
+            );
+            return;
+        }
+        var data = activity.data || {};
+        var title = data.titulo || activity.uid || 'Atividade';
+        var type = data.tipo === 'Curso' || data.tipo === 'Oficina' ? data.tipo : '';
+        var accent = activityAccent(0);
+        box.innerHTML = '';
+        var back = makeNode('a', 'btn btn-outline-primary detail-back', '← Todas as atividades');
+        back.href = 'atividades.html';
+        box.appendChild(back);
+
+        var grid = makeNode('div', 'grid activity-detail-grid');
+        var card = makeNode('article', 'card activity-detail-card');
+        var cover = activityCover(data.imagem, title);
+        card.appendChild(cover || activityImagePlaceholder(accent, 'activity-detail-placeholder'));
+        var body = makeNode('div', 'card-b activity-detail-body');
+        body.appendChild(makeNode('h2', null, title));
+        body.appendChild(makeNode('span', 'tag activity-type', type || 'Atividade'));
+        appendActivityInfo(body, 'Público-alvo', data.publico_alvo, 'users', accent);
+
+        appendActivityRichSection(body, 'Descrição', data.descricao);
+        appendActivityRichSection(body, 'Materiais e Recursos', data.materiais);
+        card.appendChild(body);
+        grid.appendChild(card);
+        box.appendChild(grid);
+    }
+
+    function renderActivities(box, activities) {
+        var uid = getRequestedUID();
+        if (uid) {
+            renderActivityDetail(box, activities.filter(function (activity) { return activity.uid === uid; })[0]);
+            return;
+        }
+        if (!activities.length) {
+            setVisibleMessage(box, 'Ainda não há cursos ou oficinas publicados.');
+            return;
+        }
+
+        box.innerHTML = '';
+        var filters = makeNode('div', 'chips activity-filters');
+        filters.setAttribute('role', 'group');
+        filters.setAttribute('aria-label', 'Filtrar atividades por categoria');
+        [
+            { label: 'Todas', value: 'all' },
+            { label: 'Cursos', value: 'courses' },
+            { label: 'Oficinas', value: 'workshops' }
+        ].forEach(function (filter, index) {
+            var button = makeNode('button', 'chip', filter.label);
+            button.type = 'button';
+            button.dataset.activityFilter = filter.value;
+            button.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
+            filters.appendChild(button);
+        });
+        var grid = makeNode('div', 'activity-grid');
+        var status = makeNode('p', 'sr');
+        status.setAttribute('role', 'status');
+        box.appendChild(filters);
+        box.appendChild(grid);
+        box.appendChild(status);
+
+        function draw(filterValue) {
+            var filtered = activities.filter(function (activity) {
+                var type = activity.data && activity.data.tipo;
+                return filterValue === 'all'
+                    || (filterValue === 'courses' && type === 'Curso')
+                    || (filterValue === 'workshops' && type === 'Oficina');
+            });
+            grid.innerHTML = '';
+            if (!filtered.length) grid.appendChild(makeNode('p', 'activity-empty', 'Nenhuma atividade nesta categoria.'));
+            else filtered.forEach(function (activity, index) { grid.appendChild(renderActivityCard(activity, index)); });
+            status.textContent = filtered.length + ' atividade(s)';
+        }
+
+        filters.querySelectorAll('button').forEach(function (button) {
+            button.addEventListener('click', function () {
+                filters.querySelectorAll('button').forEach(function (filter) {
+                    filter.setAttribute('aria-pressed', filter === button ? 'true' : 'false');
+                });
+                draw(button.dataset.activityFilter);
+            });
+        });
+        draw('all');
     }
 
     function renderEquipment(box, equipment) {
@@ -901,6 +1095,21 @@
         container.appendChild(grid);
     }
 
+    function loadActivities(box) {
+        var uid = getRequestedUID();
+        setVisibleMessage(box, uid ? 'Carregando atividade...' : 'Carregando cursos e oficinas...');
+        fetchPrismicDocuments('atividade').then(function (activities) {
+            renderActivities(box, activities);
+        }).catch(function (error) {
+            console.error('Erro ao carregar atividades do Prismic.', error);
+            if (uid) {
+                renderDetailError(box, 'Atividade indisponível', 'Não foi possível carregar esta atividade agora. Tente novamente mais tarde.', 'atividades.html', '← Todas as atividades');
+            } else {
+                setVisibleMessage(box, 'Não foi possível carregar as atividades no momento.', 'alert');
+            }
+        });
+    }
+
     function loadProjects(box) {
         var uid = getRequestedUID();
         setVisibleMessage(box, uid ? 'Carregando projeto...' : 'Carregando projetos...');
@@ -1290,6 +1499,10 @@
         }
         if (box.dataset.grid === 'equipment') {
             loadEquipment(box);
+            return;
+        }
+        if (box.dataset.grid === 'activities') {
+            loadActivities(box);
             return;
         }
         var items = DATA[box.dataset.grid] || [], limit = +box.dataset.limit || items.length;
