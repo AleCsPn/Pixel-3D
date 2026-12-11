@@ -317,6 +317,19 @@
         return element;
     }
 
+    function equipmentMedia(image, placeholder) {
+        var media = makeNode('div', 'equipment-media');
+        var imageElementNode = imageElement(image);
+        if (imageElementNode) {
+            imageElementNode.classList.add('equipment-media-image');
+            imageElementNode.style.objectFit = 'contain';
+            media.appendChild(imageElementNode);
+        } else if (placeholder) {
+            media.appendChild(makeNode('div', 'ph equipment-media-placeholder', placeholder));
+        }
+        return media;
+    }
+
     function renderEquipmentCard(equipment) {
         var data = equipment.data || {};
         var title = data.nome || equipment.uid || 'Equipamento';
@@ -326,8 +339,7 @@
         card.style.color = 'inherit';
         card.style.textDecoration = 'none';
         if (equipment.uid) card.setAttribute('data-uid', equipment.uid);
-        var image = imageElement(data.imagem);
-        card.appendChild(image || makeNode('div', 'ph', '🖨️'));
+        card.appendChild(equipmentMedia(data.imagem, '🖨️'));
 
         var body = makeNode('div', 'card-b');
         body.appendChild(makeNode('h3', null, title));
@@ -358,8 +370,7 @@
 
         var grid = makeNode('div', 'grid project-detail-grid');
         var card = makeNode('article', 'card project-detail-card');
-        var image = imageElement(data.imagem);
-        if (image) card.appendChild(image);
+        card.appendChild(equipmentMedia(data.imagem, '🖨️'));
         var body = makeNode('div', 'card-b');
         body.appendChild(makeNode('h2', null, title));
         if (data.categoria) body.appendChild(makeNode('span', 'tag', data.categoria));

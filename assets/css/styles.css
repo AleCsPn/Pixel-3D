@@ -684,6 +684,36 @@ html[data-contrast="hc"] #nav .nav-dropdown-menu a:hover {
 .equipment-list > .project-detail-grid {
   grid-template-columns: minmax(0, 1fr);
 }
+.equipment-list .equipment-media {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  padding: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+.equipment-list .equipment-media-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  background: #fff;
+}
+.equipment-list .equipment-media-placeholder {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  place-items: center;
+  background: #fff;
+}
+.equipment-list > .project-detail-grid .equipment-media {
+  height: clamp(240px, 55vh, 520px);
+  max-height: 70vh;
+  aspect-ratio: auto;
+}
 .project-detail-card {
   width: 100%;
   min-width: 0;
