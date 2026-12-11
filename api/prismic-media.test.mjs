@@ -39,11 +39,26 @@ test('proxies Prismic filenames with spaces, parentheses, accents, and punctuati
     }
 
     assert.deepEqual(requestedUrls.map(({ url }) => url), [
-        'https://prismic-io.s3.amazonaws.com/bgzzld2u/adT_vR4E8H_fF8S2_Spider%20%282%29.3mf',
-        'https://prismic-io.s3.amazonaws.com/bgzzld2u/Pe%C3%A7a%20teste%20%28v1%29.stl',
-        'https://prismic-io.s3.amazonaws.com/bgzzld2u/Pe%C3%A7a%20%5BA%2BB%5D%2C%20teste%20%282%29.glb'
+        'https://bgzzld2u.cdn.prismic.io/bgzzld2u/adT_vR4E8H_fF8S2_Spider%20%282%29.3mf',
+        'https://bgzzld2u.cdn.prismic.io/bgzzld2u/Pe%C3%A7a%20teste%20%28v1%29.stl',
+        'https://bgzzld2u.cdn.prismic.io/bgzzld2u/Pe%C3%A7a%20%5BA%2BB%5D%2C%20teste%20%282%29.glb'
     ]);
     assert.ok(requestedUrls.every(({ options }) => options.redirect === 'follow'));
+});
+
+test('proxies media from the bgzzld2u Prismic CDN origin', async () => {
+    let requestedUrl = '';
+    globalThis.fetch = async (url) => {
+        requestedUrl = String(url);
+        return new Response('model-bytes', { status: 200 });
+    };
+
+    const response = await GET(new Request('https://pixel.test/api/prismic-media?path=models/model.3mf'));
+
+    assert.equal(response.status, 200);
+    assert.equal(requestedUrl, 'https://bgzzld2u.cdn.prismic.io/bgzzld2u/models/model.3mf');
+    assert.equal(new URL(requestedUrl).origin, 'https://bgzzld2u.cdn.prismic.io');
+    assert.ok(new URL(requestedUrl).pathname.startsWith('/bgzzld2u/'));
 });
 
 test('rejects traversal, absolute, and backslash paths without fetching upstream', async () => {

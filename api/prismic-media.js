@@ -18,8 +18,8 @@ export async function GET(request) {
         const encodedPath = segments.map((segment) => encodeURIComponent(segment).replace(/[!'()*]/g, (character) => {
             return '%' + character.charCodeAt(0).toString(16).toUpperCase();
         })).join('/');
-        const upstreamUrl = new URL('https://prismic-io.s3.amazonaws.com/bgzzld2u/' + encodedPath);
-        if (upstreamUrl.origin !== 'https://prismic-io.s3.amazonaws.com' || !upstreamUrl.pathname.startsWith('/bgzzld2u/')) {
+        const upstreamUrl = new URL('https://bgzzld2u.cdn.prismic.io/bgzzld2u/' + encodedPath);
+        if (upstreamUrl.origin !== 'https://bgzzld2u.cdn.prismic.io' || !upstreamUrl.pathname.startsWith('/bgzzld2u/')) {
             return new Response('Invalid media path.', { status: 400 });
         }
 

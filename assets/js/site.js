@@ -106,15 +106,16 @@
         try {
             var parsed = new URL(url, location.href);
             var prismicPath = '/bgzzld2u/';
-            if (parsed.hostname.toLowerCase() !== 'prismic-io.s3.amazonaws.com' || parsed.pathname.indexOf(prismicPath) !== 0) return url;
-            var path;
-            try {
-                path = parsed.pathname.slice(prismicPath.length).split('/').map(function (segment) {
+            var host = parsed.hostname.toLowerCase();
+            if ((host !== 'prismic-io.s3.amazonaws.com' && host !== 'bgzzld2u.cdn.prismic.io')
+                || parsed.protocol !== 'https:' || parsed.pathname.indexOf(prismicPath) !== 0) return url;
+            var path = parsed.pathname.slice(prismicPath.length).split('/').map(function (segment) {
+                try {
                     return decodeURIComponent(segment);
-                }).join('/');
-            } catch (error) {
-                return url;
-            }
+                } catch (error) {
+                    return segment;
+                }
+            }).join('/');
             return '/api/prismic-media?path=' + encodeURIComponent(path);
         } catch (error) {
             return url;
@@ -124,12 +125,13 @@
     function loadModelModules(extension) {
         var key = extension === 'stl' ? 'stl' : '3mf';
         if (!modelModuleRequests[key]) {
-            var threeUrl = 'https://esm.sh/three@0.170.0';
-            var loaderUrl = threeUrl + '/examples/jsm/loaders/' + (key === 'stl' ? 'STLLoader' : 'ThreeMFLoader') + '.js';
+            var packageUrl = 'https://cdn.jsdelivr.net/npm/three@0.170.0';
+            var threeUrl = packageUrl + '/+esm';
+            var loaderUrl = packageUrl + '/examples/jsm/loaders/' + (key === 'stl' ? 'STLLoader' : '3MFLoader') + '.js/+esm';
             modelModuleRequests[key] = Promise.all([
                 import(threeUrl),
                 import(loaderUrl),
-                import(threeUrl + '/examples/jsm/exporters/GLTFExporter.js')
+                import(packageUrl + '/examples/jsm/exporters/GLTFExporter.js/+esm')
             ]).then(function (modules) {
                 return { THREE: modules[0], Loader: modules[1][key === 'stl' ? 'STLLoader' : 'ThreeMFLoader'], GLTFExporter: modules[2].GLTFExporter };
             }).catch(function (error) {
