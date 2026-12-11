@@ -27,6 +27,10 @@
     };
     var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
     var page = location.pathname.split('/').pop() || 'index.html';
+    function getRequestedUID() {
+        var uid = new URLSearchParams(location.search).get('uid');
+        return uid && uid.trim() ? uid.trim() : '';
+    }
     var root = document.documentElement;
     var PRISMIC_API = 'https://bgzzld2u.cdn.prismic.io/api/v2';
     var prismicRequests = {};
@@ -351,8 +355,13 @@
 
     function renderEquipmentDetail(box, equipment) {
         if (!equipment) {
-            setHero('Equipamento não encontrado', 'Este equipamento não está publicado ou o endereço está incorreto.');
-            setVisibleMessage(box, 'Não foi possível encontrar esse equipamento no Prismic.', 'alert');
+            renderDetailError(
+                box,
+                'Equipamento não encontrado',
+                'Este equipamento não está publicado ou o endereço está incorreto.',
+                'equipamentos.html',
+                '← Todos os equipamentos'
+            );
             return;
         }
         var data = equipment.data || {};
@@ -364,7 +373,7 @@
             if (heroSummary) heroSummary.textContent = '';
         }
         box.innerHTML = '';
-        var back = makeNode('a', 'btn btn-outline-primary', '← Todos os equipamentos');
+        var back = makeNode('a', 'btn btn-outline-primary detail-back', '← Todos os equipamentos');
         back.href = 'equipamentos.html';
         box.appendChild(back);
 
@@ -374,6 +383,7 @@
         var body = makeNode('div', 'card-b');
         body.appendChild(makeNode('h2', null, title));
         if (data.categoria) body.appendChild(makeNode('span', 'tag', data.categoria));
+        if (data.resumo) body.appendChild(makeNode('p', null, data.resumo));
         var description = makeNode('div');
         appendRichText(description, data.descricao);
         body.appendChild(description);
@@ -383,7 +393,7 @@
     }
 
     function renderEquipment(box, equipment) {
-        var uid = new URLSearchParams(location.search).get('uid');
+        var uid = getRequestedUID();
         if (uid) {
             renderEquipmentDetail(box, equipment.filter(function (item) { return item.uid === uid; })[0]);
             return;
@@ -561,6 +571,28 @@
         container.appendChild(paragraph);
     }
 
+    function renderDetailError(container, heading, message, backHref, backText) {
+        container.innerHTML = '';
+        container.appendChild(makeNode('h2', 'detail-error-heading', heading));
+        var alert = makeNode('div', 'alert alert-warning prismic-detail-error');
+        var paragraph = makeNode('p', null, message);
+        paragraph.setAttribute('role', 'alert');
+        alert.appendChild(paragraph);
+        container.appendChild(alert);
+        var back = makeNode('a', 'btn btn-outline-primary', backText);
+        back.href = backHref;
+        container.appendChild(back);
+    }
+
+    function showEventLoading(list) {
+        list.innerHTML = '';
+        var item = makeNode('li', 'event-detail-loading');
+        var message = makeNode('p', null, 'Carregando evento...');
+        message.setAttribute('role', 'status');
+        item.appendChild(message);
+        list.appendChild(item);
+    }
+
     function renderProjectCard(project) {
         var title = project.data.titulo || project.uid || 'Projeto';
         var area = project.data.area_tecnica || 'Outros';
@@ -583,15 +615,20 @@
 
     function renderProjectDetail(box, project) {
         if (!project) {
-            setHero('Projeto não encontrado', 'Este projeto não está publicado ou o endereço está incorreto.');
-            setVisibleMessage(box, 'Não foi possível encontrar esse projeto no Prismic.', 'alert');
+            renderDetailError(
+                box,
+                'Projeto não encontrado',
+                'Este projeto não está publicado ou o endereço está incorreto.',
+                'projetos.html',
+                '← Todos os projetos'
+            );
             return;
         }
         var data = project.data;
         var title = data.titulo || project.uid || 'Projeto';
         setHero(title, data.resumo || '');
         box.innerHTML = '';
-        var back = makeNode('a', 'btn btn-outline-primary', '← Todos os projetos');
+        var back = makeNode('a', 'btn btn-outline-primary detail-back', '← Todos os projetos');
         back.href = 'projetos.html';
         box.appendChild(back);
 
@@ -602,6 +639,7 @@
         var body = makeNode('div', 'card-b');
         body.appendChild(makeNode('h2', null, title));
         if (data.area_tecnica) body.appendChild(makeNode('span', 'tag', data.area_tecnica));
+        if (data.resumo) body.appendChild(makeNode('p', null, data.resumo));
         var date = formatDate(data.data_publicacao);
         if (date) body.appendChild(makeNode('p', null, 'Publicado em ' + date));
         if (data.participantes) body.appendChild(makeNode('p', null, 'Participantes: ' + data.participantes));
@@ -723,7 +761,7 @@
     }
 
     function renderProjects(box, projects) {
-        var uid = new URLSearchParams(location.search).get('uid');
+        var uid = getRequestedUID();
         if (uid) {
             renderProjectDetail(box, projects.filter(function (project) { return project.uid === uid; })[0]);
             return;
@@ -783,75 +821,96 @@
     }
 
     function renderEventDetail(list, event) {
+        var section = list.closest('.sec');
+        var container = list.closest('.container');
+        if (section) section.classList.add('is-detail-ready');
         if (!event) {
-            setHero('Evento não encontrado', 'Este evento não está publicado ou o endereço está incorreto.');
-            setVisibleMessage(list, 'Não foi possível encontrar esse evento no Prismic.', 'alert');
+            renderDetailError(
+                container,
+                'Evento não encontrado',
+                'Este evento não está publicado ou o endereço está incorreto.',
+                'noticias.html',
+                '← Todos os eventos'
+            );
             return;
         }
-        var data = event.data;
+
+        var data = event.data || {};
         var date = eventDate(data.data_evento);
         var title = data.titulo || event.uid || 'Evento';
-        setHero(title, [date && date.full, data.local].filter(Boolean).join(' • '));
-        var section = list.closest('.sec');
-        var heading = section && section.querySelector('h2');
-        if (heading) heading.textContent = 'Detalhes do evento';
-        var newsSection = document.querySelector('[data-grid="news"]');
-        if (newsSection && newsSection.closest('.sec')) newsSection.closest('.sec').hidden = true;
-        list.innerHTML = '';
+        container.innerHTML = '';
+        var back = makeNode('a', 'btn btn-outline-primary detail-back', '← Todos os eventos');
+        back.href = 'noticias.html';
+        container.appendChild(back);
 
-        var item = makeNode('li');
-        var dateElement = makeNode('div', 'd');
-        dateElement.appendChild(document.createTextNode(date ? date.day : '—'));
-        if (date) dateElement.appendChild(makeNode('small', null, date.month));
-        item.appendChild(dateElement);
-        var details = makeNode('div');
-        details.appendChild(makeNode('strong', null, title));
-        if (data.local) details.appendChild(makeNode('p', null, 'Local: ' + data.local));
+        var grid = makeNode('div', 'grid project-detail-grid');
+        var card = makeNode('article', 'card project-detail-card event-detail-card');
         var image = imageElement(data.imagem_capa);
-        if (image) details.appendChild(image);
+        if (image) {
+            image.classList.add('event-detail-image');
+            card.appendChild(image);
+        }
+        var body = makeNode('div', 'card-b');
+        body.appendChild(makeNode('h2', null, title));
+        if (date) body.appendChild(makeNode('p', null, date.full));
+        if (data.local) body.appendChild(makeNode('p', null, 'Local: ' + data.local));
         var description = makeNode('div');
         appendRichText(description, data.descricao);
-        details.appendChild(description);
+        body.appendChild(description);
+
         var registrationUrl = data.link_inscricao && safeHttpUrl(data.link_inscricao.url);
         if (registrationUrl) {
             var registration = makeNode('a', 'btn btn-primary', 'Inscreva-se');
             registration.href = registrationUrl;
             registration.target = '_blank';
             registration.rel = 'noopener noreferrer';
-            details.appendChild(registration);
+            body.appendChild(registration);
         }
-        var back = makeNode('a', 'btn btn-outline-primary', '← Todos os eventos');
-        back.href = 'noticias.html';
-        details.appendChild(back);
-        item.appendChild(details);
-        list.appendChild(item);
+        card.appendChild(body);
+        grid.appendChild(card);
+        container.appendChild(grid);
     }
 
     function loadProjects(box) {
-        setVisibleMessage(box, 'Carregando projetos...');
+        var uid = getRequestedUID();
+        setVisibleMessage(box, uid ? 'Carregando projeto...' : 'Carregando projetos...');
         fetchPrismicDocuments('projeto').then(function (projects) {
             renderProjects(box, projects);
         }).catch(function (error) {
             console.error('Erro ao carregar projetos do Prismic.', error);
-            setHero('Projetos indisponíveis', 'Não foi possível carregar os projetos agora.');
-            setVisibleMessage(box, 'Não foi possível carregar os projetos. Tente novamente mais tarde.', 'alert');
+            if (uid) {
+                renderDetailError(box, 'Projeto indisponível', 'Não foi possível carregar este projeto agora. Tente novamente mais tarde.', 'projetos.html', '← Todos os projetos');
+            } else {
+                setHero('Projetos indisponíveis', 'Não foi possível carregar os projetos agora.');
+                setVisibleMessage(box, 'Não foi possível carregar os projetos. Tente novamente mais tarde.', 'alert');
+            }
         });
     }
 
     function loadEquipment(box) {
-        setVisibleMessage(box, 'Carregando equipamentos...');
+        var uid = getRequestedUID();
+        setVisibleMessage(box, uid ? 'Carregando equipamento...' : 'Carregando equipamentos...');
         fetchPrismicDocuments('equipamento').then(function (equipment) {
             renderEquipment(box, equipment);
         }).catch(function (error) {
             console.error('Erro ao carregar equipamentos do Prismic.', error);
-            setHero('Equipamentos indisponíveis', 'Não foi possível carregar os equipamentos agora.');
-            setVisibleMessage(box, 'Não foi possível carregar os equipamentos. Tente novamente mais tarde.', 'alert');
+            if (uid) {
+                renderDetailError(box, 'Equipamento indisponível', 'Não foi possível carregar este equipamento agora. Tente novamente mais tarde.', 'equipamentos.html', '← Todos os equipamentos');
+            } else {
+                setHero('Equipamentos indisponíveis', 'Não foi possível carregar os equipamentos agora.');
+                setVisibleMessage(box, 'Não foi possível carregar os equipamentos. Tente novamente mais tarde.', 'alert');
+            }
         });
     }
 
     function loadEvents(list) {
-        var uid = new URLSearchParams(location.search).get('uid');
-        setVisibleMessage(list, 'Carregando eventos...');
+        var uid = getRequestedUID();
+        var section = list.closest('.sec');
+        if (uid) {
+            showEventLoading(list);
+        } else {
+            setVisibleMessage(list, 'Carregando eventos...');
+        }
         fetchPrismicDocuments('evento').then(function (events) {
             if (uid) {
                 renderEventDetail(list, events.filter(function (event) { return event.uid === uid; })[0]);
@@ -869,8 +928,19 @@
             events.forEach(function (event) { list.appendChild(eventListItem(event)); });
         }).catch(function (error) {
             console.error('Erro ao carregar eventos do Prismic.', error);
-            setHero('Eventos indisponíveis', 'Não foi possível carregar os eventos agora.');
-            setVisibleMessage(list, 'Não foi possível carregar os eventos. Tente novamente mais tarde.', 'alert');
+            if (uid) {
+                if (section) section.classList.add('is-detail-ready');
+                renderDetailError(
+                    list.closest('.container'),
+                    'Evento indisponível',
+                    'Não foi possível carregar este evento agora. Tente novamente mais tarde.',
+                    'noticias.html',
+                    '← Todos os eventos'
+                );
+            } else {
+                setHero('Eventos indisponíveis', 'Não foi possível carregar os eventos agora.');
+                setVisibleMessage(list, 'Não foi possível carregar os eventos. Tente novamente mais tarde.', 'alert');
+            }
         });
     }
 

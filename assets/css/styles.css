@@ -714,9 +714,48 @@ html[data-contrast="hc"] #nav .nav-dropdown-menu a:hover {
   max-height: 70vh;
   aspect-ratio: auto;
 }
+.event-detail-image {
+  display: block;
+  width: 100%;
+  max-height: min(65vh, 560px);
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+.event-detail-card .card-b h2 {
+  color: var(--tx);
+  margin: 0;
+}
+.event-detail-card .card-b h2:after {
+  display: none;
+}
 .project-detail-card {
   width: 100%;
   min-width: 0;
+}
+.detail-back {
+  margin-bottom: 1.1rem;
+}
+.detail-error-heading {
+  margin: 0 0 1rem;
+}
+.prismic-detail-error p {
+  margin: 0;
+}
+html.is-detail-view .hero,
+html.is-detail-view .event-news-section {
+  display: none;
+}
+html.is-detail-view .prismic-list-section,
+html.is-detail-view .event-detail-section {
+  padding-top: clamp(1.25rem, 3vw, 2rem);
+}
+html.is-detail-view .prismic-list-section > .container,
+html.is-detail-view .event-detail-section > .container {
+  scroll-margin-top: 5rem;
+}
+html.is-detail-view .event-detail-section:not(.is-detail-ready) .container > h2,
+html.is-detail-view .event-detail-section:not(.is-detail-ready) .events > li:not(.event-detail-loading) {
+  display: none;
 }
 .card {
   background: linear-gradient(
